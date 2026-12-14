@@ -10,6 +10,12 @@
 
 ## 一、更新记录
 
+### 2026-12-14 - v1.2 固件、刷写工具与 EVA 主题修复
+
+- 修复 EVA 主题音乐界面左键上一首与确认键播放/暂停失效问题，移除音乐弹窗底部多余提示
+- 修复 EVA 主题激活状态下蓝牙投屏黑屏问题
+- 修复外置主题偶发开机回退默认主题问题，新增内置显示偏好掉电记忆（氛围背景/功率单位/地平线/氮气/亮度）
+
 ### 2026-12-14 · 新增固件、刷写工具与 EVA 主题
 
 | 类型 | 新增文件 | 说明 |
@@ -47,20 +53,20 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 | `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（新主题素材） |
 
 ```text
-文件大小 : 4,148,667 字节
-SHA-256  : F2471DDBF3EC1D0002FB4FB98CC435604A61A88194A6DA3D67B40C86D693FBCC
+文件大小 : 4,155,473 字节
+SHA-256  : 3F6D8E32FA9F3BC05781A3F22ACE50FFCDEC7A68C1C62DDB5E2A631E77AB35DE
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
 安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包。
 
-> **⬇ 直接下载（Release）**：[`miosflasher-v1.0.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/miosflasher-v1.0.0/miosflasher-v1.0.0.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/miosflasher-v1.0.0)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.2.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.2/miosflasher_v1.2.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.2)
 
 ```text
-文件大小 : 14,170,362 字节
-SHA-256  : A03C59103E9E8ADB794F304B023D1C2E2897A37296B2C23E78D975A39FAE3134
+文件大小 : 14,182,666 字节
+SHA-256  : 742F1C227F97487736289E9CBF12E956FB21342FF72E508E5215EF76C8A02043
 ```
 
 ### 3. 主题包：`themes/eva_system01.ntm`
@@ -75,15 +81,15 @@ SHA-256  : A03C59103E9E8ADB794F304B023D1C2E2897A37296B2C23E78D975A39FAE3134
 | 氮气驱动 | 紫色蜂窝背景 + 上下滚动「超載 / 氮气驱动 / 暴走」警示带，中央大号速度 `26 KM/H` |
 
 ```text
-文件大小 : 378,200 字节
-SHA-256  : 9F8514E656FE991C409927C51FDEFE2426D081EB67505B90F378C0215477267A
+文件大小 : 377,320 字节
+SHA-256  : E7E9491D47649BFA479B61998299992F35B23B76389ADC5E75EBD5AF5849099D
 ```
 
 ### 4. 如何把主题上传到 TFT 屏幕（用刷写软件）
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/miosflasher-v1.0.0/miosflasher-v1.0.0.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.2/miosflasher_v1.2.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
 4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表建立连接。
@@ -160,7 +166,7 @@ SHA-256  : 9F8514E656FE991C409927C51FDEFE2426D081EB67505B90F378C0215477267A
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,148,667 | `F2471DDBF3EC1D00` | 新版，A7 资源镜像已更新 |
+| `firmware/mios-tft.bin` | 4,155,473 | `3F6D8E32FA9F3BC0` | v1.2，A7 资源镜像已更新 |
 
 ---
 
