@@ -18,6 +18,7 @@
 | 工具 | [`apk/miosflasher.apk`](apk/miosflasher.apk) | 安卓端刷写工具，经 BLE / Wi-Fi Direct 与仪表通信 |
 | 主题 | [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**主题包（`NTM1` 容器） |
 | 预览 | [`previews/`](previews) | 3 张新主题实机效果图：主界面 / 换档极速 / 氮气驱动 |
+| 文档 | 本 README | 新增 **「如何把主题上传到 TFT 屏幕」** 操作步骤（刷写软件上传流程） |
 
 ### 2026-12-13 · 初次归档
 
@@ -77,6 +78,21 @@ SHA-256  : A03C59103E9E8ADB794F304B023D1C2E2897A37296B2C23E78D975A39FAE3134
 文件大小 : 378,200 字节
 SHA-256  : 9F8514E656FE991C409927C51FDEFE2426D081EB67505B90F378C0215477267A
 ```
+
+### 4. 如何把主题上传到 TFT 屏幕（用刷写软件）
+
+主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
+
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/miosflasher-v1.0.0/miosflasher-v1.0.0.apk)），安装时允许「未知来源应用」。
+2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
+3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
+4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表建立连接。
+5. **添加主题文件**：在软件内选择「主题 / 资源」入口，把 [`themes/eva_system01.ntm`](themes/eva_system01.ntm) 添加进去（也可先把 `.ntm` 拷到手机存储再从软件内选取）。
+6. **上传到 TFT**：确认主题名（如 `eva_system01 / EVA 战术蜂窝`）后点「上传 / 刷写」，等待进度条走完。
+7. **生效**：上传完成后仪表自动重启并刷新资源，即可看到新主题界面；如需回退，重新上传原主题包即可。
+
+> ⚠️ 上传过程中**保持仪表供电、不要锁车、不要远离蓝牙范围**；中途断开可能导致主题残缺，重试前先给仪表断电重启一次。
+> 主题包需与仪表固件版本匹配（本仓库主题适配 `tft_2.5.15` / `mios-tft`），跨版本上传可能显示异常。
 
 ---
 
