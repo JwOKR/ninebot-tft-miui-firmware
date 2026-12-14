@@ -54,6 +54,9 @@ SHA-256  : F2471DDBF3EC1D0002FB4FB98CC435604A61A88194A6DA3D67B40C86D693FBCC
 
 安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包。
 
+> **⬇ 直接下载（Release）**：[`miosflasher-v1.0.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/miosflasher-v1.0.0/miosflasher-v1.0.0.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/miosflasher-v1.0.0)
+
 ```text
 文件大小 : 14,170,362 字节
 SHA-256  : A03C59103E9E8ADB794F304B023D1C2E2897A37296B2C23E78D975A39FAE3134
