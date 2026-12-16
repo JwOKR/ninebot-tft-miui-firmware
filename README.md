@@ -8,6 +8,16 @@
 
 ---
 
+## 📌 置顶：开源 NTM 动态主题制作工具
+
+> **工具仓库**：**[shaun071212-cell/MiOS-NTM-Theme-Design](https://github.com/shaun071212-cell/MiOS-NTM-Theme-Design)**（含网页原型模板、`ntm_sdk.py` 打包器与 `ntm_preview.py` 离线预览对拍工具）
+
+- **致谢**：特别感谢 **[@shaun071212-cell](https://github.com/shaun071212-cell)** 协助制作并开源本套 NTM 动态主题制作工具链。
+- **关于 `spec` 规范的声明**：该仓库内的 `spec/` 设计与动效规范**仅供参考，均为本人（`ampm801031-ux`）个人意见，与工具作者无关**。如果觉得 `spec` 规范不够合适或过于束缚，可自行删去相关规范部分，**仅保留核心的主题制作、打包与预览工作流**即可。
+- **AI 制作推荐**：推荐使用 **Agent Harness**（支持本地文件读写、终端执行构建校验与截图预览闭环的智能体环境/CLI）搭配目前效果较好的**三大家旗舰 AI（Claude / OpenAI GPT·Codex / Google Gemini）**来跑完整套主题制作工作流。
+
+---
+
 ## 一、更新记录
 
 ### 2026-12-16 - v1.4.0 固件、刷写工具与 EVA 主题更新
