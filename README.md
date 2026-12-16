@@ -15,6 +15,7 @@
 - **致谢**：特别感谢 **[@shaun071212-cell](https://github.com/shaun071212-cell)** 协助制作并开源本套 NTM 动态主题制作工具链。
 - **关于 `spec` 规范的声明**：该仓库内的 `spec/` 设计与动效规范**仅供参考，均为本人（`ampm801031-ux`）个人意见，与工具作者无关**。如果觉得 `spec` 规范不够合适或过于束缚，可自行删去相关规范部分，**仅保留核心的主题制作、打包与预览工作流**即可。
 - **AI 制作推荐**：推荐使用 **Agent Harness**（支持本地文件读写、终端执行构建校验与截图预览闭环的智能体环境/CLI）搭配目前效果较好的**三大家旗舰 AI（Claude / OpenAI GPT·Codex / Google Gemini）**来跑完整套主题制作工作流。
+- **实战参考主题（KTM 赛道 · 大数字）**：制作主题时可以直接参考本仓库内的 **[`themes/ktm_track_big/`](themes/ktm_track_big/)**（源码路径：`themes/ktm_track_big/`，内含网页原型 `index.html`、`build_ktm_track_big.py` 编译脚本、字体、验证报告与成品 [`ktm_track_big.ntm`](themes/ktm_track_big/ktm_track_big.ntm)）。这个主题就是通过上述工作流**直接把设计文件丢进去**做的：**10 分钟**就做完了初版原型，小调了 **2 版**、微调了 **4～5 版**之后生成主题文件，再经实机测试调整了 **2～3 次**就复刻完了——在此感谢 **王ly** 开源的设计文件！
 
 ---
 
@@ -24,6 +25,7 @@
 
 - **NTM1 虚拟机消息 / 导航 / 设置全自绘扩展**：开放消息队列、导航状态、完整设置分类/行元数据及设备投屏诊断只读扩展寄存器（`EXT 100..279`）、动态 UTF-8 文本槽（`DYN 0..29`，支持动态索引、超宽省略截断与位移透明度联动）、矢量路口转向图标（`HOST_BODY_NAVI_ICON`）与原生设置页入口 `PROG_MODAL_SET (9)`，主题可彻底脱离固件卡片布局自主绘制全部页面，并 100% 向后兼容旧版 `.ntm` 主题包
 - **EVA 10 程序全原生弹窗升级 + Release 附带 KTM 赛道主题**：`eva_system01.ntm` 全面升级为 10 程序原生自绘消息/导航/设置页并在音乐弹窗新增实时歌词行；本次 [v1.5.0 Release](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.5.0) 额外附带适配 10 程序全自绘架构的 **`ktm_track_big.ntm`（KTM 赛道 · 大数字）** 主题包供下载体验
+- **KTM 赛道主题完整源码与自适应功率尺带入库**：[`themes/ktm_track_big/`](themes/ktm_track_big/) 已完整上传至本仓库（含 `index.html`、`build_ktm_track_big.py`、字体、多场景/QEMU 验证图与成品 [`ktm_track_big.ntm`](themes/ktm_track_big/ktm_track_big.ntm)，支持默认 `2000 W` 起步、按实机峰值自动顶高的自适应功率上限与 7 档动态刻度密度尺带，以及顶栏 `READY` / `MAX` 居中徽章）
 - **车载蓝牙歌词与蓝牙耳机播控修复（Issue #34）**：修复手机开启「车载蓝牙歌词」（`<歌名> - <歌手>` 及 `\n` 双行滚动歌词）时歌名被歌词覆盖的问题；修复手机连蓝牙耳机听歌时仪表显示「已暂停」/播放按钮回弹以及进度条停滞不动的问题（支持滚动歌词识别播放态、滚轮播放/暂停持久锁存及总线进度冻结时 60Hz 平滑软推演）
 - **升级提醒**：重新上传新版主题不会自动覆盖正在启用中的旧主题槽位，更新 `eva_system01.ntm` 时请在刷写软件主题管理中**先切回内置或主动删除旧主题槽位**后再上传启用新版；`ktm_track_big.ntm` 需配合 `v1.5.0` 固件使用
 
@@ -218,7 +220,8 @@ ninebot-tft-miui-firmware/
 ├── apk/
 │   └── miosflasher.apk              # 安卓刷写工具
 ├── themes/
-│   └── eva_system01.ntm             # EVA 战术蜂窝主题包
+│   ├── eva_system01.ntm             # EVA 战术蜂窝主题包
+│   └── ktm_track_big/               # KTM 赛道 · 大数字主题源码、编译脚本、报告与 ktm_track_big.ntm 成品包
 ├── previews/                        # 新主题实机预览（3 张）
 └── images/                          # 米系 UI 界面截图（4 张）
 ```

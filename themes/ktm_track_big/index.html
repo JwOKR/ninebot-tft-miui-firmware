@@ -1,0 +1,1645 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>KTM 赛道 · 大数字 (TrackBig)</title>
+<link rel="stylesheet" href="./fonts/fonts.css">
+</head>
+<body>
+<script src="../../tools/ntm-kit.js"></script>
+<script>
+/* ============================================================================
+ * KTM 赛道 · 大数字 (ktm_track_big) — NTM v1.4.0 动态仪表主题原型
+ * 严格 1:1 复刻 reference/KTM-TrackBig/TrackBig.html：
+ *   - 6 页菜单严格对齐原网页顺序：
+ *       0 消息 | 1 导航 | 2 仪表（主屏） | 3 音乐 | 4 行程 · 功率（合页） | 5 设置
+ *   - 左右整页横滑切换（translateX ±180px + eo4 0.50s 淡入淡出），顶/底栏常驻固定，
+ *     滚轮随时可左右切回索引 2「仪表」主屏；每张子页左下角常驻 corner() 迷你车速与挡位
+ *   - 氮气 / 满功率：严格克制——仅长条功率尺带、功率读数（及行程·功率页曲线）按 4 拍/秒闪红，
+ *     顶栏中央叠显稳态红框「MAX」徽章，其余画面纯黑冷静不闪不晃
+ *   - 完整对齐 MiOS v1.4.0 契约：7 挡位+坡度 H 挡、能量回收、转向瀑布、双闪警示、
+ *     开机充电（可左右切菜单）与待机充电（PROG_CHARGE 独立全屏）
+ * ========================================================================== */
+const { clamp, lerp, eo4, pulse, sinwave, FMT, GEARS, EXT, DYN } = NTM;
+
+/* ------------------------------------------------------------ THEME_SPEC */
+const T = {
+  BOOT: 2.80,
+  SHIFT: 0.60,
+  PARK: 0.60,
+  PAGE: 0.50,
+  CHG_IN: 0.24,
+  CHG_OUT: 0.21,
+  REGEN_IN: 0.13,
+  REGEN_OUT: 0.18,
+  FULL_IN: 0.20,
+  FULL_OUT: 0.45,
+  TURN_IN: 0.15,
+  TURN_OUT: 0.30
+};
+
+const GEAR_SPRITES = ['GEAR_P', 'GEAR_A', 'GEAR_E', 'GEAR_D', 'GEAR_S', 'GEAR_X1', 'GEAR_X2'];
+const PAGES = ['消息', '导航', '仪表', '音乐', '行程 · 功率', '设置'];
+const NP = PAGES.length;
+const HOME = 2; /* 索引 2 即主仪表，与 TrackBig.html & ntm-kit 初始 cursor=2 完全一致 */
+const LADDER_ORDER = [6, 5, 4, 3, 2, 1, 0]; /* X2, X1, S, D, E, A, P top->bottom */
+const SLIDE_PX = 180;
+const DEFAULT_PWR_W = 2000;
+const MAX_SPD_KMH = 75;
+
+function getPwrScaleSpec(ceilKw) {
+  /* 动态刻度密度表：保持整条尺带恒定在 ~22..43 格（对标原版 8 kW 32 格密度），
+   * 同时所有主刻度均为干净的 1 位小数或整数（0.2 / 0.5 / 1 / 2 / 5 / 10 kW）。 */
+  if (ceilKw <= 2.15) return { major: 0.2, sub: 4, dec1: true };
+  if (ceilKw <= 4.30) return { major: 0.5, sub: 5, dec1: true };
+  if (ceilKw <= 6.40) return { major: 1.0, sub: 5, dec1: false };
+  if (ceilKw <= 10.40) return { major: 1.0, sub: 4, dec1: false };
+  if (ceilKw <= 20.80) return { major: 2.0, sub: 4, dec1: false };
+  if (ceilKw <= 43.00) return { major: 5.0, sub: 5, dec1: false };
+  return { major: 10.0, sub: 4, dec1: false };
+}
+
+function drawTapeTicksMask(g, w, h, n, majorEvery) {
+  g.fillStyle = '#fff';
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    const major = (i % majorEvery) === 0;
+    const th = major ? Math.round(h) : Math.round(h * 0.66);
+    const x = Math.round(f * (w - 2));
+    g.fillRect(x, h - th, 2, th);
+  }
+}
+
+function drawTapeLabelsMask(g, w, h, labels, totalDivs, fontPx) {
+  g.fillStyle = '#fff';
+  g.font = `600 ${fontPx}px "Chakra Petch", sans-serif`;
+  g.textBaseline = 'middle';
+  for (const idx of labels) {
+    const lx = (idx / totalDivs) * w;
+    if (idx === 0) { g.textAlign = 'left'; g.fillText('0', 6, h / 2 + 1); }
+    else { g.textAlign = 'center'; g.fillText(String(idx), lx, h / 2 + 1); }
+  }
+}
+
+function drawChargeLabelsMask(g, w, h) {
+  g.fillStyle = '#fff';
+  g.font = '600 18px "Chakra Petch", sans-serif';
+  g.textBaseline = 'middle';
+  for (const v of [0, 20, 40, 60, 80, 100]) {
+    const lx = (v / 100) * w;
+    if (v === 0) { g.textAlign = 'left'; g.fillText('0', 6, h / 2 + 1); }
+    else if (v === 100) { g.textAlign = 'right'; g.fillText('100', w - 6, h / 2 + 1); }
+    else { g.textAlign = 'center'; g.fillText(String(v), lx, h / 2 + 1); }
+  }
+}
+
+function drawTrackArrowMask(g, w, h, flip) {
+  g.fillStyle = '#fff';
+  g.save();
+  if (flip) { g.translate(w, 0); g.scale(-1, 1); }
+  const t = Math.round(w * 0.36);
+  g.beginPath();
+  g.moveTo(0, 0); g.lineTo(t, 0); g.lineTo(w, h / 2);
+  g.lineTo(t, h); g.lineTo(0, h); g.lineTo(w - t, h / 2);
+  g.closePath(); g.fill();
+  g.restore();
+}
+
+const THEME = {
+  title: 'KTM 赛道 · 大数字',
+  slug: 'ktm_track_big',
+  variants: ['V1 大数字', 'V2 赛道带', 'V3 双带对称', 'V4 计时屏', 'V5 模块格'],
+  timings: T,
+
+  fonts: {
+    F0: { family: 'Chakra Petch, PingFang SC, Microsoft YaHei, Noto Sans SC, sans-serif', px: 13, weight: 600 },
+    F1: { family: 'Chakra Petch, Microsoft YaHei, sans-serif', px: 16, weight: 600 },
+    F2: { family: 'Chakra Petch, Microsoft YaHei, sans-serif', px: 18, weight: 600 },
+    F3: { family: 'Chakra Petch, Microsoft YaHei, sans-serif', px: 26, weight: 600 },
+    F4: { family: 'Chakra Petch, sans-serif', px: 40, weight: 600 },
+    F5: { family: 'Chakra Petch, sans-serif', px: 64, weight: 600 },
+    F6: { family: 'Chakra Petch, sans-serif', px: 204, weight: 600 },
+    F7: { family: 'Chakra Petch, sans-serif', px: 140, weight: 600 }
+  },
+
+  palettes: {
+    C1: {
+      name: 'KTM 厂队橙',
+      BG: '#000000', SURF: '#0B0B0B', CARD: '#090909',
+      LINE: '#2A2A2A', CLINE: '#2E2E2E', DIV: '#1C1C1C', TRACK: '#222222', OFF: '#1E1E1E',
+      INK: '#F4F4F2', PURE: '#FFFFFF', SUB: '#CFCFCF', DIM: '#8C8C8C', DIM2: '#5A5A5A',
+      TICK: '#454545', LBL: '#7A7A7A', GHOST: '#2C2C2C',
+      DARK_T: '#1A1A1A', DARK_L: '#141414',
+      BORDER_P: '#BDBDBD', BORDER_M: '#444444',
+      ACC: '#FF5F1F', ACC2: '#FF8A4C', ACC_FILL: '#FF5F1F29', ACC0: '#FF5F1F00',
+      RED_T: '#4A1206', RED_BG: '#140804',
+      HOT: '#FF2A1A', HOT_BG: '#5A0E08', HOT_FILL: '#FF2A1A55', HOT0: '#FF2A1A00',
+      REGEN: '#45E67A', REGEN_BG: '#0D2A18', REGEN0: '#45E67A00',
+      TURN: '#42E36E', TURN0: '#42E36E00',
+      NOTE_DIM: '#5A4638', ALBUM_T: '#3A2418', ALBUM_B: '#121212',
+      CLEAR: '#00000000'
+    },
+    C2: {
+      name: '赛道猩红',
+      BG: '#000000', SURF: '#0B0B0B', CARD: '#090909',
+      LINE: '#2A2A2A', CLINE: '#2E2E2E', DIV: '#1C1C1C', TRACK: '#222222', OFF: '#1E1E1E',
+      INK: '#F4F4F2', PURE: '#FFFFFF', SUB: '#CFCFCF', DIM: '#8C8C8C', DIM2: '#5A5A5A',
+      TICK: '#454545', LBL: '#7A7A7A', GHOST: '#2C2C2C',
+      DARK_T: '#1A1A1A', DARK_L: '#141414',
+      BORDER_P: '#BDBDBD', BORDER_M: '#444444',
+      ACC: '#FF2E3B', ACC2: '#FFB800', ACC_FILL: '#FF2E3B29', ACC0: '#FF2E3B00',
+      RED_T: '#4A0810', RED_BG: '#180508',
+      HOT: '#FFB800', HOT_BG: '#4A3200', HOT_FILL: '#FFB80055', HOT0: '#FFB80000',
+      REGEN: '#45E67A', REGEN_BG: '#0D2A18', REGEN0: '#45E67A00',
+      TURN: '#42E36E', TURN0: '#42E36E00',
+      NOTE_DIM: '#5A3A3D', ALBUM_T: '#3A181C', ALBUM_B: '#121212',
+      CLEAR: '#00000000'
+    },
+    C3: {
+      name: '钛金夜赛',
+      BG: '#04060A', SURF: '#0A0E15', CARD: '#080C12',
+      LINE: '#242D3B', CLINE: '#2A3444', DIV: '#171E28', TRACK: '#1E2734', OFF: '#18202B',
+      INK: '#EEF4FA', PURE: '#FFFFFF', SUB: '#C4D0DE', DIM: '#7F8FA3', DIM2: '#4F5D6E',
+      TICK: '#3B4859', LBL: '#6D7E94', GHOST: '#242E3C',
+      DARK_T: '#12171F', DARK_L: '#0E131A',
+      BORDER_P: '#B5C2D1', BORDER_M: '#3D4B5E',
+      ACC: '#00D4FF', ACC2: '#66E7FF', ACC_FILL: '#00D4FF29', ACC0: '#00D4FF00',
+      RED_T: '#063242', RED_BG: '#06151C',
+      HOT: '#FF2A1A', HOT_BG: '#5A0E08', HOT_FILL: '#FF2A1A55', HOT0: '#FF2A1A00',
+      REGEN: '#3CE892', REGEN_BG: '#0A291C', REGEN0: '#3CE89200',
+      TURN: '#3CE892', TURN0: '#3CE89200',
+      NOTE_DIM: '#38515E', ALBUM_T: '#152A36', ALBUM_B: '#0A0E15',
+      CLEAR: '#00000000'
+    }
+  },
+
+  polys: {},
+
+  sprites: {
+    GEAR_P:  { text: 'P',  family: 'Chakra Petch', px: 190, weight: 700, pad: [6, 4] },
+    GEAR_H:  { text: 'H',  family: 'Chakra Petch', px: 190, weight: 700, pad: [6, 4] },
+    GEAR_A:  { text: 'A',  family: 'Chakra Petch', px: 190, weight: 700, pad: [6, 4] },
+    GEAR_E:  { text: 'E',  family: 'Chakra Petch', px: 190, weight: 700, pad: [6, 4] },
+    GEAR_D:  { text: 'D',  family: 'Chakra Petch', px: 190, weight: 700, pad: [6, 4] },
+    GEAR_S:  { text: 'S',  family: 'Chakra Petch', px: 190, weight: 700, pad: [6, 4] },
+    GEAR_X1: { text: 'X1', family: 'Chakra Petch', px: 164, weight: 700, condense: 0.78, pad: [4, 4] },
+    GEAR_X2: { text: 'X2', family: 'Chakra Petch', px: 164, weight: 700, condense: 0.78, pad: [4, 4] },
+
+    CHG_TICKS:     { w: 814, h: 30, draw(g, w, h) { drawTapeTicksMask(g, w, h, 40, 4); } },
+    CHG_LBLS:      { w: 814, h: 24, draw(g, w, h) { drawChargeLabelsMask(g, w, h); } },
+
+    NOTE:   { text: '♪', family: 'Segoe UI Symbol, Microsoft YaHei, sans-serif', px: 96, weight: 400 },
+    CHEV_L: { w: 13, h: 12, draw(g, w, h) { drawTrackArrowMask(g, w, h, true); } },
+    CHEV_R: { w: 13, h: 12, draw(g, w, h) { drawTrackArrowMask(g, w, h, false); } },
+    BOLT:   { w: 16, h: 20, draw(g, w, h) {
+      g.fillStyle = '#fff';
+      g.beginPath();
+      g.moveTo(10, 0); g.lineTo(2, 11); g.lineTo(8, 11);
+      g.lineTo(6, 20); g.lineTo(14, 9); g.lineTo(8, 9);
+      g.closePath(); g.fill();
+    } }
+  },
+
+  ext: {},
+
+  /* ---------------------------------------------------------------- ENGINE
+   * 6 页完全等价于 TrackBig.html：0 消息 | 1 导航 | 2 仪表(HOME) | 3 音乐 | 4 行程·功率 | 5 设置 */
+  engine(S, R, V) {
+    const ready = R.READY >= 0.5;
+    const gear = clamp(Math.round(R.GEAR_ID), 0, 6);
+    const curIdx = clamp(Math.round(R.DOCK_CURSOR), 0, 5);
+    const chgOn = R.CHARGING >= 0.5;
+    const modalOpen = R.CARD_ANIM > 0.01 ? 1 : 0;
+
+    /* 1. 挡位滚轮边沿 + 0.60s ONESHOT */
+    const gPrev = S.prev('gear');
+    const gEdge = S.edge('gear', gear);
+    if (S.first) { S.set('gFrom', gear); S.set('gTo', gear); }
+    else if (gEdge) { S.set('gFrom', gPrev !== undefined ? gPrev : gear); S.set('gTo', gear); }
+    const shift = S.oneshot('shift', T.SHIFT, gEdge);
+
+    /* 2. 驻车↔就绪 TOGGLE (0.60s) */
+    const rEdge = S.edge('ready', ready ? 1 : 0);
+    const park = S.toggle('park', ready ? 0 : 1, T.PARK);
+
+    /* 3. 开机充电 & 能量回收 FOLLOW */
+    const cEdge = S.edge('chg', chgOn ? 1 : 0);
+    const chg = S.follow('chg', chgOn ? 1 : 0, T.CHG_IN, T.CHG_OUT);
+    const regen = S.follow('regen', ready && R.POWER_W < -60 ? 1 : 0, T.REGEN_IN, T.REGEN_OUT);
+
+    /* 3b. 自适应功率上限：读到车辆上限/峰值直接沿用，未读到默认 2000 W；骑行中单调向上顶高 */
+    const hostMax = Math.max(R.MAX_POS_POWER || 0, R.MAX_PWR_W || 0);
+    const ceilTarget = clamp(Math.max(DEFAULT_PWR_W, hostMax, R.PEAK_PWR_W || 0, ready ? R.POWER_W : 0), DEFAULT_PWR_W, 100000);
+    let pwrCeil = S.var('pwrCeil', 0);
+    if (S.first || pwrCeil < DEFAULT_PWR_W - 1) {
+      pwrCeil = ceilTarget;
+    } else if (ceilTarget > pwrCeil) {
+      const diff = ceilTarget - pwrCeil;
+      pwrCeil = diff <= 4 ? ceilTarget : pwrCeil + diff * clamp((R.DT || 0.016) * 10, 0.05, 1);
+    }
+    S.set('pwrCeil', pwrCeil);
+
+    /* 4. 氮气 / MAX TOGGLE（仅作用于功率长条、功率读数与行程·功率页曲线） */
+    const fullOn = ready && R.NITRO_ACT >= 0.5;
+    const fullEdge = S.edge('full', fullOn ? 1 : 0);
+    const fullEnv = S.toggle('full', fullOn ? 1 : 0, fullOn ? T.FULL_IN : T.FULL_OUT);
+
+    /* 5. 6 页左右整页切换（与 TrackBig.html goPage() 1:1 完全同构） */
+    const curEdge = S.edge('cur', curIdx);
+    const modalEdge = S.edge('modal', modalOpen);
+    if (S.first) {
+      S.set('page', HOME);
+      S.set('pageFrom', HOME);
+      S.set('pDir', 1);
+    }
+    let page = S.var('page', HOME);
+    let pageTrig = false;
+    const goPage = (target) => {
+      target = ((target % NP) + NP) % NP;
+      if (target === page) return;
+      const fw = (target - page + NP) % NP;
+      S.set('pageFrom', page);
+      S.set('page', target);
+      S.set('pDir', fw <= NP / 2 ? 1 : -1);
+      page = target;
+      pageTrig = true;
+    };
+    if (curEdge) {
+      /* 滚轮直接对应 0..5：滚回索引 2 即无缝横滑回「仪表」主屏！ */
+      goPage(curIdx);
+    } else if (modalEdge && !modalOpen) {
+      /* 退出弹窗时平滑横滑回「仪表」主屏 */
+      goPage(HOME);
+    } else if (rEdge && ready) {
+      /* 解锁起步时若停留在其他页面，平滑横滑回「仪表」主屏 */
+      goPage(HOME);
+    } else if (cEdge && chgOn) {
+      /* 插枪开机充电时自动切回「仪表」主屏展示绿色充电长条，随后滚轮仍可自由切页 */
+      goPage(HOME);
+    }
+    const pageAnim = S.oneshot('page', T.PAGE, pageTrig);
+
+    /* 6. 循环时钟：顶底细线低调节拍游标（M6+M7） + 4Hz 满功率长条闪红节拍 */
+    const rl = S.followLin('regen');
+    const run = S.loop('run', (0.25 + R.SPEED / 24) * (1 - 1.8 * rl), 1056);
+    const pclk = S.loop('pclk', fullEnv > 0.01 ? 1 : 0, 900, fullEdge && fullOn);
+
+    /* 7. 转向与双闪（0.84s 周期，第一下即亮） */
+    const turnV = R.TURN_L + R.TURN_R * 2 + R.HAZARD * 4;
+    const turnOn = S.edge('turn', turnV) && turnV > 0;
+    const turnPh = S.loop('turnPh', 1, 0.84, turnOn);
+    const tl = S.follow('tl', R.TURN_L, T.TURN_IN, T.TURN_OUT);
+    const tr = S.follow('tr', R.TURN_R, T.TURN_IN, T.TURN_OUT);
+    const hz = S.follow('hz', R.HAZARD, T.TURN_IN, T.TURN_OUT);
+
+    /* 严格复刻 TrackBig.html：4 拍/秒脉冲（20% 起势 / 80% 衰减），仅驱动长条与功率读数 */
+    const p4 = pulse(pclk * 4);
+    const flP = fullEnv * (0.22 + 0.78 * p4);
+    const hillHold = !ready && Math.abs((R.HILL_HOLD_TAG || 232) - 1) < 0.05;
+
+    return {
+      ready, gear, hillHold, shift, gFrom: S.var('gFrom'), gTo: S.var('gTo'),
+      park, chg, regen, fullEnv, flP, pwrCeil,
+      page, pageFrom: S.var('pageFrom'), pDir: S.var('pDir'), pageAnim,
+      run, pclk, turnPh, tl, tr, hz
+    };
+  },
+
+  chargeEngine(SC, R, V) {
+    const flow = SC.loop('flow', 0.55, 600);
+    const breath = SC.loop('breath', 1, 600);
+    return { flow, breath };
+  },
+
+  /* ------------------------------------------------------------------ BOOT */
+  boot(K, R, V) {
+    const t = R.BOOT_TIME;
+    const bo = (a, d) => eo4((t - a) / d);
+    K.clear('BG');
+
+    const half = 427 * bo(0.0, 0.60);
+    K.rect(427 - half, 36, half * 2, 2, 'CLINE', 1);
+    K.rect(427 - half, 443, half * 2, 1, 'CLINE', 1);
+
+    const ck = bo(0.08, 0.52);
+    const bk = bo(0.50, 0.55);
+    const bootE = {
+      park: 1, chg: 0, hillHold: false, fullEnv: 0, flP: 0,
+      page: HOME, pageFrom: HOME, pDir: 1, pageAnim: { running: false, k: 1 },
+      tl: 0, tr: 0, hz: 0, turnPh: 0
+    };
+    drawTopChrome(K, R, bootE, ck, bo(1.95, 0.55), -1);
+    drawBottomChrome(K, R, bootE, bk, -1);
+
+    const sweep = t < 0.85 ? 0
+      : t < 1.50 ? eo4((t - 0.85) / 0.65)
+      : t < 1.65 ? 1
+      : 1 - eo4((t - 1.65) / 0.72);
+    const spd = sweep * MAX_SPD_KMH;
+    const pwV = sweep;
+    const spV = sweep;
+    const tapeReveal = bo(0.18, 0.70);
+    const tapeOpa = bo(0.18, 0.44);
+
+    const bootCeil = clamp(Math.max(DEFAULT_PWR_W, R.MAX_POS_POWER || 0, R.MAX_PWR_W || 0, R.PEAK_PWR_W || 0), DEFAULT_PWR_W, 100000);
+    if (V === 0) {
+      const gOff = 180 * (1 - bo(1.70, 0.65));
+      const pSz = K.spriteSize('GEAR_P');
+      K.clipRect(24, 41, 150, 180);
+      K.sprite('GEAR_P', 24 + (150 - pSz.w) / 2, 41 + (180 - pSz.h) / 2 + gOff, 'INK', 1);
+      K.unclipRect();
+
+      drawGearLadder(K, 184, 64, 0, 0, 1, 1, bo(1.35, 0.55), true, false);
+
+      const dRise = 184 * (1 - bo(1.05, 0.52));
+      K.clipRect(460, 40, 384, 186);
+      K.xform(0, dRise, 1);
+      drawSlashedSpeed(K, 652, 102, spd, 'INK', 'GHOST', 1);
+      K.xreset();
+      K.unclipRect();
+
+      const ul = bo(1.35, 0.52);
+      K.rect(474, 232, 360 * ul, 3, 'TRACK', 1);
+      K.rect(474, 232, 360 * Math.min(ul, spV), 3, 'INK', 1);
+      K.text('F0', 450, 219, 'km/h', 'DIM', 2);
+
+      drawPowerTape(K, 20, 252, 814, 76, pwV, 0, 0, tapeReveal, tapeOpa, false, bootCeil);
+
+      const k0 = bo(0.30, 0.52), k1 = bo(0.38, 0.52);
+      const bootKwUx = (pwV * bootCeil) >= 9950 ? 164 : 126;
+      drawBigReading(K, 24, 344 + 8 * (1 - k0), '实时功率', FMT.KW_NUM, pwV * bootCeil, 'kW', 'INK', k0, bootKwUx);
+      drawBigReadingBat(K, 330, 344 + 8 * (1 - k1), R.BAT_PCT, 'INK', k1);
+    } else {
+      const fakeE = {
+        ready: false, gear: 0, hillHold: false, shift: { running: false, k: 1 }, gFrom: 0, gTo: 0,
+        park: 1, chg: 0, regen: 0, fullEnv: 0, flP: 0, pwrCeil: bootCeil, run: t * 0.25, pclk: 0,
+        page: HOME, pageFrom: HOME, pDir: 1, pageAnim: { running: false, k: 1 },
+        turnPh: 0, tl: 0, tr: 0, hz: 0
+      };
+      drawAltVariant(K, R, fakeE, V, spd, pwV, spV, tapeReveal, tapeOpa, 0, 1);
+    }
+  },
+
+  /* --------------------------------------------------------------- COCKPIT */
+  cockpit(K, R, E, V) {
+    K.clear('BG');
+
+    const paging = E.pageAnim.running;
+    const pk = E.pageAnim.k;
+    const drawHomeNow = (E.page === HOME) || (paging && E.pageFrom === HOME);
+
+    if (drawHomeNow) {
+      let hOx = 0, hAlpha = 1;
+      if (paging) {
+        if (E.page === HOME) {
+          hOx = E.pDir * SLIDE_PX * (1 - pk);
+          hAlpha = pk;
+        } else {
+          hOx = -E.pDir * SLIDE_PX * pk;
+          hAlpha = 1 - pk;
+        }
+      }
+      if (hAlpha > 0.01) {
+        K.clipRect(0, 38, 854, 405);
+        drawHomeMain(K, R, E, V, hOx, hAlpha);
+        K.unclipRect();
+      }
+    }
+
+    drawChromeAndIndicators(K, R, E, -1);
+  },
+
+  /* ------------------------------------------------------------- MENU
+   * 左右整页切换层：0 消息 | 1 导航 | 2 仪表(由 cockpit 绘制) | 3 音乐 | 4 行程·功率 | 5 设置 */
+  leftMenu(K, R, E, V) {
+    const paging = E.pageAnim.running;
+    const pk = E.pageAnim.k;
+    const hasSubOut = paging && E.pageFrom !== HOME;
+    const hasSubIn = E.page !== HOME;
+    if (!hasSubOut && !hasSubIn) return;
+
+    K.clipRect(0, 38, 854, 405);
+    if (!paging && hasSubIn) {
+      K.rect(0, 38, 854, 405, 'BG', 1);
+    }
+    if (hasSubOut) {
+      const oxA = -E.pDir * SLIDE_PX * pk;
+      const alA = 1 - pk;
+      if (alA > 0.01) drawSubPage(K, R, E, E.pageFrom, oxA, alA, false, false);
+    }
+    if (hasSubIn) {
+      const oxB = paging ? E.pDir * SLIDE_PX * (1 - pk) : 0;
+      const alB = paging ? pk : 1;
+      if (alB > 0.01) drawSubPage(K, R, E, E.page, oxB, alB, !paging, false);
+    }
+    K.unclipRect();
+
+    drawChromeAndIndicators(K, R, E, -1);
+  },
+
+  /* ---------------------------------------------------------------- MODALS
+   * 按确认键进入锁定子页（全部 6 页均已原生绘制，零 K.modalBody(0/1) EVA 占位） */
+  modals: {
+    msg(K, R, E)   { drawModalPage(K, R, E, 0); },
+    navi(K, R, E)  { drawModalPage(K, R, E, 1); },
+    pwr(K, R, E)   { drawModalPage(K, R, E, 4); },
+    music(K, R, E) { drawModalPage(K, R, E, 3); },
+    trip(K, R, E)  { drawModalPage(K, R, E, 4); },
+    set(K, R, E)   { drawModalPage(K, R, E, 5); }
+  },
+
+  /* --------------------------------------------------------------- CHARGE */
+  charge(K, R, CE, V) {
+    const full = R.CHARGE_FULL >= 0.5;
+    const intro = eo4(clamp(R.CHARGE_TIME / 0.55));
+    const breath = full ? 1 : (0.55 + 0.45 * sinwave(CE.breath || 0, 2.2));
+    const soc = clamp(R.BAT_PCT / 100, 0, 1);
+
+    K.clear('BG');
+
+    const half = 427 * intro;
+    K.rect(427 - half, 36, half * 2, 2, 'CLINE', 1);
+    K.rect(427 - half, 443, half * 2, 1, 'CLINE', 1);
+    const sp = ((CE.flow || 0) % 1 + 1) % 1;
+
+    K.xform(0, 0, intro);
+    K.fmt('F1', 16, 19, FMT.TIME_HM, 0, 'INK', 0);
+    K.fmt('F1', 72, 19, FMT.DEGC, R.AMB_TEMP, 'DIM', 0);
+    K.rect(367, 7, 120, 23, 'REGEN_BG', 1);
+    K.stroke(367, 7, 120, 23, 'REGEN', 1.5, full ? 1 : breath);
+    K.sprite('BOLT', 376, 8, 'REGEN', full ? 1 : breath);
+    K.text('F0', 435, 17, full ? '已充满' : '待机充电', 'REGEN', 1);
+    K.text('F0', 840, 19, 'PIT CHARGE', 'DIM', 2);
+    K.xreset();
+
+    const batIv = Math.round(clamp(R.BAT_PCT, 0, 100));
+    const pctX = batIv >= 100 ? 536 : batIv >= 10 ? 496 : 458;
+    K.xform(0, 14 * (1 - intro), intro);
+    K.text('F0', 427, 68, full ? 'CHARGE COMPLETE · 补能完成' : 'ENERGY INTAKE · 补能中', 'REGEN', 1);
+    K.fmt('F7', 404, 152, FMT.INT, batIv, 'INK', 1);
+    K.text('F4', pctX, 194, '%', 'REGEN', 0);
+    K.xreset();
+
+    const tx = 20, ty = 248, tw = 814, th = 72;
+    const revW = tw * intro;
+    K.rect(tx, ty, revW, th, 'SURF', 1);
+    K.stroke(tx, ty, revW, th, 'LINE', 1, 1);
+    K.clipRect(tx, ty, revW, th);
+    K.sprite('CHG_TICKS', tx, ty + th - 30, 'TICK', 1);
+    K.sprite('CHG_LBLS', tx, ty + 5, 'LBL', 1);
+    K.unclipRect();
+
+    const fillW = tw * soc * intro;
+    if (fillW > 1) {
+      K.clipRect(tx, ty, fillW, th);
+      K.rect(tx, ty, fillW, th, 'REGEN', 1);
+      if (!full) {
+        const fx = tx + lerp(-90, fillW + 20, sp);
+        K.linearGrad(fx, ty, 90, th, 'CLEAR', 'PURE', { dir: 'h', alpha: 0.28 });
+      }
+      K.sprite('CHG_TICKS', tx, ty + th - 30, 'DARK_T', 1);
+      K.sprite('CHG_LBLS', tx, ty + 5, 'DARK_L', 1);
+      K.unclipRect();
+      K.rect(tx + fillW - 3, ty - 4, 3, th + 8, 'PURE', 1);
+    }
+
+    K.xform(0, 10 * (1 - intro), intro);
+    K.text('F0', 24, 344, full ? '充电状态' : '预计剩余时间', 'DIM', 0);
+    if (full) {
+      K.text('F4', 24, 388, '已充满 · 请拔枪', 'REGEN', 0);
+    } else if (R.CHARGE_REM_MIN >= 0) {
+      K.fmt('F4', 24, 388, FMT.TIME_MS, R.CHARGE_REM_MIN, 'INK', 0);
+    } else {
+      K.text('F4', 24, 388, '计算中...', 'SUB', 0);
+    }
+    K.text('F0', 360, 344, '当前预估续航', 'DIM', 0);
+    K.fmt('F4', 360, 388, FMT.KM, R.RANGE_KM, 'INK', 0);
+    if (R.BAT2_PCT >= 0) {
+      K.text('F0', 620, 344, 'BAT A / B 双电', 'DIM', 0);
+      K.fmt('F3', 620, 378, FMT.PCT_INT, R.BAT1_PCT, 'REGEN', 0);
+      K.fmt('F3', 736, 378, FMT.PCT_INT, R.BAT2_PCT, 'REGEN', 0);
+      K.seg(620, 404, 96, 8, 8, R.BAT1_PCT / 100, { on: 'REGEN', offA: 0.16 });
+      K.seg(736, 404, 96, 8, 8, R.BAT2_PCT / 100, { on: 'REGEN', offA: 0.16 });
+    } else {
+      K.text('F0', 640, 344, '已充时长', 'DIM', 0);
+      K.fmt('F4', 640, 388, FMT.TIME_MS, R.CHARGE_TIME, 'SUB', 0);
+    }
+
+    K.text('F0', 16, 458, '前', 'DIM', 0);
+    K.fmt('F2', 35, 457, FMT.DEC1, R.F_TP_BAR, 'INK', 0);
+    K.text('F0', 65, 458, 'bar', 'DIM', 0);
+    K.text('F0', 110, 458, '后', 'DIM', 0);
+    K.fmt('F2', 129, 457, FMT.DEC1, R.R_TP_BAR, 'INK', 0);
+    K.text('F0', 159, 458, 'bar', 'DIM', 0);
+    K.text('F0', 650, 458, '总里程', 'DIM', 0);
+    K.fmt('F2', 754, 457, FMT.INT, R.ODO_KM, 'INK', 2);
+    K.text('F0', 760, 458, 'km', 'DIM', 0);
+    K.xreset();
+  }
+};
+
+/* ============================================================================
+ * 索引 2：主仪表页（1:1 TrackBig.html V=3 大数字；纯黑留白，氮气仅长条与功率读数闪红）
+ * ========================================================================== */
+function drawHomeMain(K, R, E, V, ox, alpha) {
+  const ceilW = Math.max(DEFAULT_PWR_W, E.pwrCeil || DEFAULT_PWR_W);
+  const regenCeil = Math.max(700, 0.35 * ceilW);
+  const pwV = clamp(R.POWER_W / ceilW, 0, 1);
+  const regV = clamp(-R.POWER_W / regenCeil, 0, 1);
+  const spV = clamp(R.SPEED / MAX_SPD_KMH, 0, 1);
+
+  if (V !== 0) {
+    drawAltVariant(K, R, E, V, R.SPEED, pwV, spV, 1, alpha, ox, alpha);
+    return;
+  }
+
+  drawGearRoller(K, 24 + ox, 41, 150, 180, E, alpha);
+  drawGearLadder(K, 184 + ox, 64, E.gFrom, E.gTo, E.shift.running ? E.shift.k : 1, E.park, alpha, true, E.hillHold);
+
+  K.xform(ox, 0, alpha);
+  drawSlashedSpeed(K, 652, 102, R.SPEED, 'INK', 'GHOST', 1);
+  K.text('F0', 450, 219, 'km/h', 'DIM', 2);
+  K.rect(474, 232, 360, 3, 'TRACK', 1);
+  const spBarW = 360 * spV;
+  if (spBarW > 0.5) K.rect(474, 232, spBarW, 3, 'INK', 1);
+  K.xreset();
+
+  if (E.chg > 0.5) {
+    drawCockpitChargeTape(K, 20 + ox, 252, 814, 76, R, E, alpha);
+  } else {
+    drawPowerTape(K, 20 + ox, 252, 814, 76, pwV, regV, E.flP, 1, alpha, false, ceilW);
+  }
+
+  if (E.chg > 0.5) {
+    const full = R.CHARGE_FULL >= 0.5;
+    K.xform(ox, 0, alpha);
+    K.text('F0', 24, 350, full ? '充电状态' : '预计剩余时间', 'REGEN', 0);
+    if (full) K.text('F4', 24, 390, '已充满', 'REGEN', 0);
+    else if (R.CHARGE_REM_MIN >= 0) K.fmt('F5', 24, 389, FMT.TIME_MS, R.CHARGE_REM_MIN, 'REGEN', 0);
+    else K.text('F4', 24, 390, '充电中', 'REGEN', 0);
+    K.xreset();
+    drawBigReadingBat(K, 330 + ox, 344, R.BAT_PCT, 'REGEN', alpha);
+  } else {
+    const pwBaseCol = E.regen > 0.35 ? 'REGEN' : 'INK';
+    const kwUx = (R.POWER_W >= 9950 ? 164 : R.POWER_W < -50 ? 148 : 126) + ox;
+    drawBigReading(K, 24 + ox, 344, E.regen > 0.35 ? '能量回收' : '实时功率', FMT.KW_NUM, R.POWER_W, 'kW', pwBaseCol, alpha, kwUx);
+    if (E.flP > 0.02 && E.regen < 0.2) {
+      K.xform(ox, 0, alpha * E.flP);
+      K.fmt('F5', 24, 389, FMT.KW_NUM, R.POWER_W, 'HOT', 0);
+      K.xreset();
+    }
+    drawBigReadingBat(K, 330 + ox, 344, R.BAT_PCT, 'INK', alpha);
+  }
+}
+
+/* ============================================================================
+ * 其余 5 张全屏子页（严格 1:1 复刻 TrackBig.html）：
+ *   0 = 消息 | 1 = 导航 | (2 = 仪表) | 3 = 音乐 | 4 = 行程 · 功率（合页） | 5 = 设置
+ * ========================================================================== */
+function drawSubPage(K, R, E, idx, ox, alpha, settled, isModalHost) {
+  const ceilW = Math.max(DEFAULT_PWR_W, E.pwrCeil || DEFAULT_PWR_W);
+  const regenCeil = Math.max(700, 0.35 * ceilW);
+  const pwV = clamp(R.POWER_W / ceilW, 0, 1);
+  const regV = clamp(-R.POWER_W / regenCeil, 0, 1);
+
+  if (idx === 0) {
+    drawMsgPage(K, R, E, ox, alpha, isModalHost);
+  } else if (idx === 1) {
+    drawNaviPage(K, R, E, ox, alpha, isModalHost);
+  } else if (idx === 3) {
+    /* ---- 3 音乐（1:1 TrackBig music()，v1.4.0+ K.dyn 原生吃 TRANSFORM + 实时歌词） ---- */
+    K.xform(ox, 0, alpha);
+    K.panel(38, 58, 214, 214, { fill: 'ACC', fa: 1, ch: 22, mode: 0 });
+    K.panel(40, 60, 210, 210, { fill: 'ALBUM_B', fa: 1, ch: 21, mode: 0 });
+    K.linearGrad(42, 62, 206, 130, 'ALBUM_T', 'CLEAR', { dir: 'v', alpha: 0.75 });
+    const dotA = R.MUSIC_PLAY >= 0.5 ? (0.45 + 0.55 * sinwave(R.TIME_S, 3.0)) : 0.35;
+    K.circle(288, 72, 4, 'ACC', dotA);
+    K.text('F0', 302, 72, R.MUSIC_PLAY >= 0.5 ? '正在播放' : '已暂停', 'DIM', 0);
+    K.dyn(DYN.MUSIC_TITLE, 284, 124, 42, 'INK', 0, { maxW: 546, heavy: true });
+    K.dyn(DYN.MUSIC_ARTIST, 284, 178, 22, 'SUB', 0, { maxW: 546 });
+    K.text('F1', 284, 216, R.BT_CONN >= 0.5 ? '蓝牙音频 · 已连接' : '蓝牙未连接', 'DIM', 0);
+    if (R.MUSIC_HAS_LYRIC >= 0.5) {
+      K.rect(284, 238, 546, 1, 'DIV', 1);
+      K.dyn(DYN.MUSIC_LYRIC_CUR, 284, 260, 15, 'ACC2', 0, { maxW: 546 });
+    }
+    const barX = 40, barY = 294, barW = 794, barH = 14, segN = 40, ratio = clamp(R.MUSIC_RATIO);
+    K.seg(barX, barY, barW, barH, segN, ratio, { on: 'INK', offA: 0.14 });
+    const curCell = clamp(Math.floor(ratio * segN), 0, segN - 1);
+    const step = (barW - 2 * (segN - 1)) / segN;
+    K.rect(barX + curCell * (step + 2), barY, step, barH, 'ACC', 1);
+    K.fmt('F2', 40, 326, FMT.TIME_MS, R.MUSIC_PROG, 'INK', 0);
+    K.fmt('F2', 834, 326, FMT.TIME_MS, R.MUSIC_DUR, 'DIM', 2);
+    if (!settled) {
+      const ns = K.spriteSize('NOTE');
+      K.sprite('NOTE', 44 + (202 - ns.w) / 2, 64 + (202 - ns.h) / 2, 'NOTE_DIM', 1);
+    }
+    K.xreset();
+    if (settled) {
+      K.album(44, 64, 202, 202, 'NOTE', 'CLEAR', 'NOTE_DIM');
+    }
+  } else if (idx === 4) {
+    /* ---- 4 行程 · 功率合页（1:1 完整复刻 TrackBig.html tripPage()！） ---- */
+    /* 上排：实时功率大读数 + 572px 功率尺带 */
+    const kwUx = (R.POWER_W >= 9950 ? 164 : R.POWER_W < -50 ? 148 : 126) + ox;
+    const pwCol = E.regen > 0.35 ? 'REGEN' : 'INK';
+    drawBigReading(K, 24 + ox, 46, '实时功率', FMT.KW_NUM, R.POWER_W, 'kW', pwCol, alpha, kwUx);
+    if (E.flP > 0.02 && E.regen < 0.2) {
+      K.xform(ox, 0, alpha * E.flP);
+      K.fmt('F5', 24, 91, FMT.KW_NUM, R.POWER_W, 'HOT', 0);
+      K.xreset();
+    }
+    drawPowerTape(K, 262 + ox, 54, 572, 60, pwV, regV, E.flP, 1, alpha, true, ceilW);
+
+    /* 中排：近 8 秒功率曲线框 (24, 144, 810, 118) */
+    const gx = 24, gy = 144, gw = 810, gh = 118, rh = Math.round(gh / 8);
+    K.xform(ox, 0, alpha);
+    K.rect(gx, gy, gw, gh, 'CARD', 1);
+    K.stroke(gx, gy, gw, gh, 'LINE', 1, 1);
+    K.rect(gx + 1, gy + 1, gw - 2, rh, 'RED_BG', 1);
+    if (E.flP > 0.02) K.rect(gx + 1, gy + 1, gw - 2, rh, 'HOT_BG', E.flP);
+    K.stroke(gx + 1, gy + 1, gw - 2, rh, E.flP > 0.3 ? 'HOT' : 'ACC', 1.5, 1);
+    for (const k of [2, 4, 6]) K.rect(gx + 2, gy + gh - Math.round(gh * k / 8), gw - 4, 1, 'DIV', 1);
+    K.text('F0', gx + 10, gy + 8, '满功率区', E.flP > 0.3 ? 'HOT' : 'ACC', 0);
+    K.text('F0', gx + 10, gy + gh - 11, '近 8 秒', 'DIM2', 0);
+    K.fmt('F0', gx + gw - 8, gy - 11, FMT.PEAK_KW, R.PEAK_PWR_W, 'DIM', 2);
+
+    /* 下排一：4 项 40px 行程主指标 (y=276，1:1 TrackBig) */
+    drawTripBig(K, 24,  276, '单次里程', FMT.DEC1_KM, R.TRIP_KM);
+    drawTripBig(K, 230, 276, '骑行时间', FMT.TIME_MS, R.TRIP_SEC / 60);
+    drawTripBig(K, 436, 276, '平均速度', FMT.KMH_INT, R.AVG_KMH);
+    drawTripBig(K, 642, 276, '最高速度', FMT.KMH_INT, R.MAX_KMH);
+
+    /* 下排二：3 项 26px 副指标（右避 corner()，y=360，1:1 TrackBig） */
+    drawMetricMini(K, 300, 360, '电池电量', FMT.PCT_INT, R.BAT_PCT);
+    drawMetricMini(K, 480, 360, '轮胎温度', FMT.DEGC, R.F_TP_TEMP);
+    drawMetricMini(K, 660, 360, '峰值功率', FMT.KW, R.PEAK_PWR_W);
+    K.xreset();
+
+    if (settled) {
+      K.curve(gx + 2, gy + 2, gw - 4, gh - 4, E.flP > 0.3 ? 'HOT' : 'ACC', E.flP > 0.3 ? 'HOT_FILL' : 'ACC_FILL', 'DIV');
+    }
+  } else {
+    drawSetPage(K, R, E, ox, alpha, isModalHost);
+  }
+
+  /* 每张子页左下角常驻迷你车速 + 挡位（1:1 TrackBig corner()） */
+  drawCornerSpeedGear(K, R, E, ox, alpha);
+}
+
+/* 每张子页左下角常驻迷你车速 + 挡位（1:1 TrackBig corner()） */
+function drawCornerSpeedGear(K, R, E, ox, alpha) {
+  K.xform(ox, 0, alpha);
+  const sv = Math.round(R.SPEED);
+  K.fmt('F5', 24, 396, FMT.INT, sv, 'INK', 0);
+  const uOff = sv >= 100 ? 120 : sv >= 10 ? 84 : 48;
+  K.text('F0', 24 + uOff, 412, 'km/h', 'DIM', 0);
+  K.text('F5', 186, 394, (E.gear === 0 && E.hillHold) ? 'H' : GEARS[E.gear], (E.gear > 0 || E.hillHold) ? 'ACC' : 'INK', 1);
+  K.xreset();
+}
+
+/* ============================================================================
+ * 00 消息中心（100% 原生 KTM 赛道全宽卡片风格 + 实时 EXT_MSG_* / DYN_MSG_*）
+ * ========================================================================== */
+const MSG_KIND_TAGS = ['消息', '通知', '低电', '故障', '胎压', '驻车'];
+
+function drawMsgPage(K, R, E, ox, alpha, isModalHost) {
+  const cnt = clamp(Math.round(R.MSG_COUNT || 0), 0, 5);
+  const sel = cnt > 0 ? clamp(Math.round(R.MSG_SEL || 0), 0, cnt - 1) : 0;
+
+  K.xform(ox, 0, alpha);
+  K.text('F0', 24, 54, '消息中心', 'DIM', 0);
+  if (cnt > 0) {
+    K.fmt('F0', 790, 54, FMT.INT, cnt, 'ACC', 2);
+    K.text('F0', 834, 54, '条通知', 'ACC', 2);
+  } else {
+    K.text('F0', 834, 54, '全部正常', 'REGEN', 2);
+  }
+  K.rect(24, 68, 810, 1, 'DIV', 1);
+
+  if (cnt <= 0) {
+    /* 空状态：纯黑极简 KTM 检视框 + 几何勾标 */
+    K.rect(24, 80, 810, 260, 'CARD', 1);
+    K.stroke(24, 80, 810, 260, 'LINE', 1, 1);
+    K.rect(24, 80, 810, 2, 'REGEN', 0.9);
+    K.arc(427, 168, 28, 0, 360, 'REGEN', 2.2, 0.95);
+    K.line(415, 169, 424, 178, 'REGEN', 3, 1, { cap: 'round' });
+    K.line(424, 178, 441, 159, 'REGEN', 3, 1, { cap: 'round' });
+    K.text('F2', 427, 226, '系统状态正常', 'INK', 1);
+    K.text('F0', 427, 256, '当前没有车辆告警或手机转发消息', 'DIM', 1);
+    K.text('F0', 427, 284, 'SYSTEM ALL CLEAR', 'REGEN', 1);
+  } else {
+    /* 1–5 条实时消息：1:1 TrackBig 全宽 810px 锐角列表卡片 + 级别语义色 */
+    const compact = cnt >= 5;
+    const rowH = compact ? 50 : 58;
+    const pitch = compact ? 56 : 66;
+    const y0 = 78;
+
+    for (let i = 0; i < cnt; i++) {
+      const y = y0 + i * pitch;
+      const cy = y + rowH * 0.5;
+      const kind = clamp(Math.round(K.extReg(EXT.MSG_KIND_BASE, i)), 0, 5);
+      const lv = Math.round(K.extReg(EXT.MSG_LEVEL_BASE, i));
+      const isSel = i === sel;
+      const lvCol = lv >= 2 ? 'HOT' : lv >= 1 ? 'ACC' : (kind === 5 ? 'REGEN' : 'ACC2');
+      const hiCol = lv >= 2 ? 'HOT' : 'ACC';
+      const tag = MSG_KIND_TAGS[kind] || '消息';
+
+      /* 卡片底与外框 */
+      K.rect(24, y, 810, rowH, (isSel && lv >= 2) ? 'RED_BG' : (isSel ? 'SURF' : 'CARD'), 1);
+      K.stroke(24, y, 810, rowH, isSel ? hiCol : 'LINE', isSel ? 1.5 : 1, 1);
+      K.rect(24, y, 4, rowH, isSel ? hiCol : lvCol, isSel ? 1 : 0.45);
+
+      /* 左侧分类标签框（1:1 TrackBig 56×24 锐角框） */
+      K.stroke(42, cy - 12, 54, 24, lvCol, 1, isSel ? 1 : 0.72);
+      K.text('F0', 69, cy, tag, lvCol, 1);
+
+      /* 标题与实时正文（支持 UTF-8 maxW 截断与 TRANSFORM 平滑横滑） */
+      K.dyn(DYN.MSG_TITLE, 114, y + rowH * 0.34, 16, isSel ? 'INK' : 'SUB', 0, { idx: i, maxW: 540, heavy: isSel });
+      K.dyn(DYN.MSG_BODY, 114, y + rowH * 0.72, 13, isSel ? 'SUB' : 'DIM', 0, { idx: i, maxW: 604 });
+
+      /* 右侧级别标识 / 清除操作徽章 + 亮圆点 */
+      if (isSel && isModalHost) {
+        K.rect(724, cy - 11, 74, 22, hiCol, 0.22);
+        K.stroke(724, cy - 11, 74, 22, hiCol, 1, 1);
+        K.text('F0', 761, cy, '确认清除', 'INK', 1);
+      } else {
+        K.text('F0', 796, cy, lv >= 2 ? '高危' : lv >= 1 ? '注意' : '提示', lvCol, 2);
+      }
+      K.circle(816, cy, 4, lvCol, isSel ? 1 : 0.65);
+    }
+  }
+
+  K.text('F0', 834, 412,
+    isModalHost
+      ? (cnt > 0 ? '上下选择  ·  确认 / 右键清除  ·  < 返回' : '< 返回仪表')
+      : '按确认键进入消息中心操作',
+    'DIM', 2);
+  K.xreset();
+}
+
+/* ============================================================================
+ * 01 路线导航（100% 原生 KTM 巨型距离数字 + 矢量转向图标 + 24 段逼近进度条）
+ * 覆盖 3 态：① 活跃路口导航 ② 后台投屏卡片（弹窗下切换为不遮挡地图的轻量底条 HUD） ③ 未发起导航
+ * ========================================================================== */
+function drawNaviPage(K, R, E, ox, alpha, isModalHost) {
+  const active = R.NAVI_ACTIVE >= 0.5;
+  const videoBg = R.NAVI_VIDEO_BG >= 0.5;
+
+  K.xform(ox, 0, alpha);
+  K.text('F0', 24, 54, '路线导航', 'DIM', 0);
+  K.text('F0', 834, 54,
+    videoBg ? '投屏后台运行中' : active ? '实时路口指引' : '等待手机同步',
+    videoBg ? 'REGEN' : active ? 'ACC' : 'DIM', 2);
+  K.rect(24, 68, 810, 1, 'DIV', 1);
+
+  if (videoBg && !isModalHost) {
+    /* 浏览态下的投屏导航后台卡片（按确认进入全屏投屏 HUD 模式） */
+    K.rect(24, 80, 246, 256, 'CARD', 1);
+    K.stroke(24, 80, 246, 256, 'REGEN', 1.5, 0.85);
+    K.rect(24, 80, 4, 256, 'REGEN', 1);
+    K.naviIcon(147, 178, 120, 'REGEN');
+    K.rect(48, 266, 198, 1, 'DIV', 1);
+    K.text('F1', 147, 300, '投屏就绪', 'REGEN', 1);
+
+    K.text('F0', 300, 92, 'SCREENCAST NAVIGATION', 'REGEN', 0);
+    K.text('F3', 300, 134, '投屏导航后台运行中', 'INK', 0);
+    if (active) {
+      K.dyn(DYN.NAVI_STEP_DIST, 300, 186, 30, 'ACC', 0, { maxW: 160, heavy: true });
+      K.dyn(DYN.NAVI_ACTION, 466, 186, 22, 'INK', 0, { maxW: 120, heavy: true });
+      K.dyn(DYN.NAVI_ROAD, 300, 226, 18, 'SUB', 0, { maxW: 520 });
+    } else {
+      K.text('F1', 300, 190, '全屏投屏地图已在后台保持同步', 'SUB', 0);
+    }
+    K.rect(300, 272, 232, 42, 'ACC', 1);
+    K.text('F2', 416, 293, '确认进入全屏投屏', 'BG', 1);
+    K.text('F0', 834, 412, '按确认键切换全屏投屏导航', 'DIM', 2);
+    K.xreset();
+    return;
+  }
+
+  if (!active) {
+    /* 空闲未导航状态 */
+    K.rect(24, 80, 810, 260, 'CARD', 1);
+    K.stroke(24, 80, 810, 260, 'LINE', 1, 1);
+    K.rect(24, 80, 810, 2, 'ACC', 0.85);
+    K.stroke(389, 118, 76, 76, 'LINE', 1, 1);
+    K.naviIcon(427, 156, 52, 'DIM', 7);
+    K.text('F2', 427, 226, '当前未发起导航', 'INK', 1);
+    K.text('F0', 427, 258, '请在手机九号出行 App 发起路线或投屏，自动同步路口指引', 'DIM', 1);
+    K.text('F0', 834, 412, isModalHost ? '< 返回仪表' : '待机监听导航数据', 'DIM', 2);
+    K.xreset();
+    return;
+  }
+
+  /* 活跃路口导航：1:1 TrackBig navPage() 视觉构图 */
+  /* 左侧巨型矢量转向框 */
+  K.rect(24, 80, 246, 256, 'CARD', 1);
+  K.stroke(24, 80, 246, 256, 'LINE', 1, 1);
+  K.rect(24, 80, 4, 256, 'ACC', 1);
+  K.naviIcon(147, 178, 128, 'ACC');
+  K.rect(48, 266, 198, 1, 'DIV', 1);
+  K.dyn(DYN.NAVI_ACTION, 147, 300, 24, 'ACC', 1, { maxW: 214, heavy: true });
+
+  /* 右侧巨型距离大数字 (F7 140px Chakra Petch) */
+  K.text('F0', 300, 82, '前方距离', 'DIM', 0);
+  const stepM = Math.max(0, R.NAVI_STEP_M || 0);
+  if (stepM >= 1000) {
+    const km = stepM / 1000;
+    K.fmt('F7', 300, 134, FMT.DEC1, km, 'INK', 0);
+    const ux = km >= 100 ? 634 : km >= 10 ? 552 : 508;
+    K.text('F3', ux, 174, 'km', 'DIM', 0);
+  } else {
+    const iv = Math.round(stepM);
+    K.fmt('F7', 300, 134, FMT.INT, iv, 'INK', 0);
+    const ux = iv >= 100 ? 564 : iv >= 10 ? 480 : 396;
+    K.text('F3', ux, 174, 'm', 'DIM', 0);
+  }
+
+  /* 驶入路名 */
+  K.text('F0', 300, 232, '进入', 'ACC', 0);
+  K.dyn(DYN.NAVI_ROAD, 338, 230, 28, 'INK', 0, { maxW: 496, heavy: true });
+
+  /* 24 段路口逼近进度条（1:1 TrackBig line 346） */
+  const approach = clamp(1 - stepM / 1000, 0.05, 1);
+  K.seg(300, 264, 534, 12, 24, approach, { on: 'INK', grad: 'ACC', offA: 0.14 });
+
+  /* 分隔线 + 三联路线摘要（剩余里程 / 预计用时 / 沿途红绿灯） */
+  K.rect(300, 294, 534, 1, 'DIV', 1);
+  K.text('F0', 300, 312, '剩余里程', 'DIM', 0);
+  K.dyn(DYN.NAVI_REM_DIST, 300, 344, 22, 'INK', 0, { maxW: 168, heavy: true });
+
+  K.text('F0', 488, 312, '预计用时', 'DIM', 0);
+  K.dyn(DYN.NAVI_REM_TIME, 488, 344, 22, 'INK', 0, { maxW: 168, heavy: true });
+
+  K.text('F0', 676, 312, '沿途红绿灯', 'DIM', 0);
+  const lights = Math.round(R.NAVI_LIGHTS || 0);
+  if (lights > 0) {
+    K.fmt('F3', 676, 344, FMT.INT, lights, 'ACC', 0);
+    const lux = lights >= 10 ? 714 : 698;
+    K.text('F0', lux, 346, '个', 'DIM', 0);
+  } else {
+    K.text('F3', 676, 344, '--', 'DIM', 0);
+  }
+
+  K.text('F0', 834, 412,
+    isModalHost ? '确认结束路线导航  ·  < 返回' : '按确认键控制路线导航',
+    'DIM', 2);
+  K.xreset();
+}
+
+/* 投屏导航视频背景激活时（modals.navi & NAVI_VIDEO_BG >= 0.5）：
+ * 中央 y=38..366 完全透明留给实时投屏地图，只在底部叠放 KTM 半透明边缘 HUD 条 */
+function drawNaviCastHud(K, R, E, anim) {
+  const active = R.NAVI_ACTIVE >= 0.5;
+  /* 顶底常驻窄栏（半透明托底，不遮挡中央地图） */
+  K.rect(0, 0, 854, 38, 'BG', 0.82 * anim);
+  K.rect(0, 443, 854, 37, 'BG', 0.84 * anim);
+  drawChromeAndIndicators(K, R, E, 1);
+
+  /* 底部轻量边缘 HUD（y=366..436，高 70px） */
+  const hudY = 366 + 24 * (1 - anim);
+  K.xform(0, hudY - 366, anim);
+  K.rect(24, 366, 806, 70, 'BG', 0.88);
+  K.stroke(24, 366, 806, 70, 'LINE', 1, 0.95);
+  K.rect(24, 366, 4, 70, 'REGEN', 1);
+
+  K.naviIcon(66, 401, 42, 'ACC');
+  if (active) {
+    K.dyn(DYN.NAVI_STEP_DIST, 106, 389, 24, 'INK', 0, { maxW: 132, heavy: true });
+    K.dyn(DYN.NAVI_ACTION, 244, 389, 18, 'ACC', 0, { maxW: 112, heavy: true });
+    K.dyn(DYN.NAVI_ROAD, 106, 417, 15, 'SUB', 0, { maxW: 368 });
+    K.dyn(DYN.NAVI_REM_DIST, 650, 389, 15, 'INK', 2, { maxW: 140, heavy: true });
+    K.dyn(DYN.NAVI_REM_TIME, 650, 417, 13, 'DIM', 2, { maxW: 140 });
+  } else {
+    K.text('F2', 106, 390, '投屏导航全屏运行中', 'INK', 0);
+    K.text('F0', 106, 417, '地图视频直出  ·  确认退出投屏  ·  < 返回', 'DIM', 0);
+  }
+
+  /* 右侧紧凑车速 + 挡位 */
+  K.rect(658, 376, 1, 50, 'DIV', 1);
+  K.fmt('F4', 738, 401, FMT.INT, Math.round(R.SPEED), 'INK', 2);
+  K.text('F0', 742, 415, 'km/h', 'DIM', 0);
+  K.text('F3', 818, 399, (E.gear === 0 && E.hillHold) ? 'H' : GEARS[E.gear], (E.gear > 0 || E.hillHold) ? 'ACC' : 'INK', 2);
+  K.xreset();
+}
+
+/* ============================================================================
+ * 05 系统设置（100% 原生 KTM 赛道 4 分类 + 设备/投屏诊断 + 5 行滑动设置列表）
+ * 五向滚轮状态机、主题热切换与 CAN 下发由固件统一驱动，保证零防砖风险
+ * ========================================================================== */
+const SET_CAT_NUMS = ['01', '02', '03', '04'];
+
+function drawSetPage(K, R, E, ox, alpha, isModalHost) {
+  const cat = clamp(Math.round(R.SET_CAT || 0), 0, 3);
+  const curRow = clamp(Math.round(R.SET_ROW || 0), 0, 19);
+  const rowInCat = Math.max(0, Math.round(R.SET_ROW_IN_CAT || 0));
+  const focus = R.SET_FOCUS >= 0.5;
+  const edit = focus && R.SET_EDIT >= 0.5;
+  const first = clamp(Math.round(R.SET_CAT_FIRST || 0), 0, 19);
+  const cnt = clamp(Math.round(R.SET_CAT_COUNT || 0), 0, 12);
+  const navAnim = clamp(R.SET_NAV_ANIM || 0, 0, 3);
+  const focusAnim = clamp(R.SET_FOCUS_ANIM || 0, 0, 1);
+
+  K.xform(ox, 0, alpha);
+
+  /* 顶部标题栏 + 实时操作指引 */
+  K.text('F0', 24, 54, '系统设置', 'DIM', 0);
+  K.text('F0', 86, 54, '/', 'DIM2', 0);
+  K.dyn(DYN.SET_CAT_TITLE, 98, 54, 13, 'INK', 0, { idx: cat, maxW: 120, heavy: true });
+  K.text('F0', 834, 54,
+    !isModalHost
+      ? '按确认键进入设置操作'
+      : cat === 2
+        ? '上下切换分类  ·  < 返回仪表'
+        : !focus
+          ? '上下切换分类  ·  右键 / 确认进入  ·  < 返回'
+          : edit
+            ? '左右 / 上下更改选项  ·  确认保存'
+            : '上下选择设置项  ·  确认更改  ·  < 返回分类',
+    (!isModalHost || edit) ? 'ACC' : 'DIM', 2);
+  K.rect(24, 68, 810, 1, 'DIV', 1);
+
+  /* 左侧 4 大分类栏（x=24..206, y=78..330，完美避让左下角 corner() y=362..434） */
+  const catY0 = 78, catH = 54, catPitch = 64;
+  for (let c = 0; c < 4; c++) {
+    const cy = catY0 + c * catPitch;
+    const isAct = c === cat;
+    K.rect(24, cy, 182, catH, isAct ? 'SURF' : 'BG', 1);
+    if (!isAct) K.rect(34, cy + catH + 4, 162, 1, 'DIV', 0.85);
+    K.text('F0', 38, cy + 17, SET_CAT_NUMS[c], isAct ? (focus ? 'DIM' : 'ACC') : 'DIM2', 0);
+    K.dyn(DYN.SET_CAT_TITLE, 38, cy + 37, 16, isAct ? 'INK' : 'DIM', 0, { idx: c, maxW: 142, heavy: isAct });
+    if (isAct && !focus && isModalHost && c !== 2) {
+      K.text('F2', 194, cy + 27, '›', 'ACC', 2);
+    }
+  }
+  /* 左侧分类平滑滑动聚焦框 */
+  const navY = catY0 + navAnim * catPitch;
+  K.stroke(24, navY, 182, catH, focus ? 'LINE' : 'ACC', focus ? 1 : 1.5, 1);
+  K.rect(24, navY, 4, catH, focus ? 'DIM' : 'ACC', 1);
+
+  /* 中间垂直细分隔线（收在 corner() 之上） */
+  K.rect(220, 78, 1, 256, 'DIV', 1);
+
+  /* 右侧内容区（x=234..834，彻底避让左下角 corner()） */
+  if (cat === 2) {
+    /* 分类 2：设备与无线投屏诊断面板（3 块 KTM 锐角遥测卡） */
+    /* 卡 1：固件与车架号 SN */
+    K.rect(234, 78, 292, 154, 'CARD', 1);
+    K.stroke(234, 78, 292, 154, 'LINE', 1, 1);
+    K.rect(234, 78, 3, 154, 'ACC', 1);
+    K.text('F0', 250, 98, '固件版本', 'DIM', 0);
+    K.dyn(DYN.SYS_FW_VER, 250, 128, 17, 'INK', 0, { maxW: 262, heavy: true });
+    K.rect(250, 152, 260, 1, 'DIV', 1);
+    K.text('F0', 250, 170, '车架号 SN', 'DIM', 0);
+    K.dyn(DYN.SYS_SN, 250, 200, 18, 'ACC', 0, { maxW: 262, heavy: true });
+
+    /* 卡 2：系统渲染与实车电控 */
+    K.rect(540, 78, 294, 154, 'CARD', 1);
+    K.stroke(540, 78, 294, 154, 'LINE', 1, 1);
+    K.rect(540, 78, 3, 154, 'REGEN', 1);
+    K.text('F0', 556, 98, '渲染性能', 'DIM', 0);
+    K.dyn(DYN.SYS_SUMMARY, 556, 126, 18, 'INK', 0, { subIdx: 2, maxW: 264, heavy: true });
+    K.dyn(DYN.SYS_SUMMARY, 556, 150, 13, R.SYS_ZERO_RAM >= 0.5 ? 'REGEN' : 'DIM', 0, { subIdx: 0, maxW: 264 });
+    K.rect(556, 168, 262, 1, 'DIV', 1);
+    K.text('F0', 556, 184, '实车电控', 'DIM', 0);
+    K.dyn(DYN.SYS_SUMMARY, 556, 210, 15, 'SUB', 0, { subIdx: 1, maxW: 264, heavy: true });
+
+    /* 卡 3：无线投屏实时诊断 */
+    const castCol = (R.CAST_ERR || 0) > 0.5 ? 'HOT' : (R.CAST_PHASE || 0) >= 4 ? 'REGEN' : 'ACC';
+    K.rect(234, 246, 600, 174, 'CARD', 1);
+    K.stroke(234, 246, 600, 174, 'LINE', 1, 1);
+    K.rect(234, 246, 3, 174, castCol, 1);
+    K.text('F0', 252, 268, '无线投屏诊断', 'DIM', 0);
+    K.dyn(DYN.CAST_STATUS, 818, 268, 16, castCol, 2, { maxW: 360, heavy: true });
+    K.rect(252, 288, 566, 1, 'DIV', 1);
+    K.dyn(DYN.CAST_DETAIL, 252, 318, 15, 'INK', 0, { subIdx: 0, maxW: 566 });
+    if ((R.CAST_PHASE || 0) >= 0.5) {
+      K.dyn(DYN.CAST_DETAIL, 252, 348, 14, 'SUB', 0, { subIdx: 1, maxW: 566 });
+      K.dyn(DYN.CAST_DETAIL, 252, 378, 14, 'ACC', 0, { subIdx: 2, maxW: 566, heavy: true });
+    }
+    K.text('F0', 818, 402, '只读实时遥测', 'DIM2', 2);
+  } else {
+    /* 分类 0 / 1 / 3：5 行滑动 KTM 设置列表（1:1 TrackBig 锐角选框 + 机械开关 + 多选指示条） */
+    const winStart = Math.max(0, Math.min(Math.max(0, cnt - 5), rowInCat - 2));
+    const visN = Math.min(5, Math.max(0, cnt - winStart));
+    const rx = 234, rw = cnt > 5 ? 586 : 600;
+    const ry0 = 78, rowH = 62, pitch = 68;
+
+    for (let vi = 0; vi < visN; vi++) {
+      const rIdx = first + winStart + vi;
+      const y = ry0 + vi * pitch;
+      const cy = y + rowH * 0.5;
+      const isSel = focus && (rIdx === curRow);
+      const isEdit = isSel && edit;
+      const kind = Math.round(K.extReg(EXT.SET_ROW_KIND_BASE, rIdx));
+      const val = K.extReg(EXT.SET_ROW_VAL_BASE, rIdx);
+      const nopts = Math.max(1, Math.round(K.extReg(EXT.SET_ROW_NOPT_BASE, rIdx)));
+      const anim = clamp(K.extReg(EXT.SET_ROW_ANIM_BASE, rIdx), 0, 1);
+
+      /* 行底与细分隔线 */
+      K.rect(rx, y, rw, rowH, isSel ? 'SURF' : 'CARD', isSel ? 1 : 0.72);
+      if (isEdit) K.rect(rx + 4, y + 1, rw - 5, rowH - 2, 'ACC', 0.14);
+      if (!isSel) K.rect(rx, y + rowH + 2, rw, 1, 'DIV', 0.85);
+
+      /* 左侧标题 + 说明 */
+      K.dyn(DYN.SET_ROW_TITLE, rx + 18, y + 22, 17, isSel ? 'INK' : 'SUB', 0, { idx: rIdx, maxW: 356, heavy: isSel });
+      K.dyn(DYN.SET_ROW_DESC, rx + 18, y + 45, 12, isSel ? 'SUB' : 'DIM', 0, { idx: rIdx, maxW: 372 });
+
+      /* 右侧控件（按固件 kind 0/1/2/3 分型渲染） */
+      const ctlR = rx + rw - 16;
+      if (kind === 0) {
+        /* 机械直角拨动开关 */
+        const on = val >= 0.5;
+        K.text('F0', ctlR - 78, cy, on ? '开启' : '关闭', on ? 'ACC' : 'DIM', 2);
+        const sx = ctlR - 66, sy = cy - 12, sw = 66, sh = 24;
+        K.rect(sx, sy, sw, sh, 'OFF', 1);
+        if (anim > 0.02) K.rect(sx, sy, sw * anim, sh, 'ACC', 0.28);
+        K.stroke(sx, sy, sw, sh, on ? 'ACC' : 'LINE', 1, 1);
+        K.rect(sx + 3 + 32 * anim, sy + 3, 28, 18, on ? 'ACC' : 'DIM2', 1);
+      } else if (kind === 1) {
+        /* 多选分段值盒 + 底部档位刻度格 */
+        const bx = ctlR - 168, by = y + 12, bw = 168, bh = 28;
+        K.rect(bx, by, bw, bh, isEdit ? 'ACC' : (isSel ? 'CARD' : 'BG'), 1);
+        K.stroke(bx, by, bw, bh, isEdit ? 'ACC2' : (isSel ? 'ACC' : 'LINE'), 1, 1);
+        if (isEdit) {
+          K.text('F1', bx + 10, by + 14, '‹', 'BG', 0);
+          K.text('F1', bx + bw - 10, by + 14, '›', 'BG', 2);
+        }
+        K.dyn(DYN.SET_ROW_VAL, bx + bw * 0.5, by + 14, 15, isEdit ? 'BG' : 'INK', 1, { idx: rIdx, maxW: 132, heavy: isSel });
+        /* 底部档位分布小格 */
+        const gap = 4, segW = (bw - gap * (nopts - 1)) / nopts;
+        const iv = clamp(Math.round(val), 0, nopts - 1);
+        for (let si = 0; si < nopts && si < 8; si++) {
+          K.rect(bx + si * (segW + gap), y + 48, segW, 4, si === iv ? (isEdit ? 'ACC2' : 'ACC') : 'TRACK', 1);
+        }
+      } else if (kind === 2) {
+        /* 步进选择盒（自动上锁延时 / 主题管理） */
+        const bx = ctlR - 176, by = cy - 15, bw = 176, bh = 30;
+        K.rect(bx, by, bw, bh, isEdit ? 'ACC' : (isSel ? 'CARD' : 'BG'), 1);
+        K.stroke(bx, by, bw, bh, isEdit ? 'ACC2' : (isSel ? 'ACC' : 'LINE'), 1, 1);
+        K.text('F1', bx + 10, cy, '‹', isEdit ? 'BG' : (isSel ? 'ACC' : 'DIM2'), 0);
+        K.text('F1', bx + bw - 10, cy, '›', isEdit ? 'BG' : (isSel ? 'ACC' : 'DIM2'), 2);
+        K.dyn(DYN.SET_ROW_VAL, bx + bw * 0.5, cy, 15, isEdit ? 'BG' : 'INK', 1, { idx: rIdx, maxW: 132, heavy: isSel });
+      } else {
+        /* 动作入口（自定义快捷键 / 进入原厂设置 / 回到仪表盘） */
+        K.dyn(DYN.SET_ROW_VAL, ctlR - 16, cy, 15, isSel ? 'ACC' : 'INK', 2, { idx: rIdx, maxW: 164, heavy: isSel });
+        K.text('F2', ctlR, cy - 1, '›', isSel ? 'ACC' : 'DIM', 2);
+      }
+    }
+
+    /* 平滑滑动右侧行聚焦框（由固件 EXT_SET_ROW_ANIM / EXT_SET_FOCUS_ANIM 驱动） */
+    if (focusAnim > 0.01 && visN > 0) {
+      const visRowF = clamp((R.SET_ROW_ANIM || 0) - winStart, 0, visN - 1);
+      const fy = ry0 + visRowF * pitch;
+      const fCol = edit ? 'ACC2' : 'ACC';
+      K.stroke(rx, fy, rw, rowH, fCol, 1.5, focusAnim);
+      K.rect(rx, fy, 4, rowH, fCol, focusAnim);
+    }
+
+    /* 右侧细滚动条 */
+    if (cnt > 5) {
+      const sbx = 829, sby = ry0, sbh = 5 * pitch - 6;
+      K.rect(sbx, sby, 3, sbh, 'LINE', 0.65);
+      const th = Math.max(42, sbh * (5 / cnt));
+      const ty = sby + (sbh - th) * clamp(R.SET_SCROLL_RATIO || 0, 0, 1);
+      K.rect(sbx, ty, 3, th, 'ACC', 1);
+    }
+  }
+
+  K.xreset();
+}
+
+function drawModalPage(K, R, E, pageIdx) {
+  const anim = eo4(R.CARD_ANIM);
+
+  /* 01 导航且投屏视频背景激活：绝不铺满黑底，只画轻量边缘 HUD，中央地图 100% 透出 */
+  if (pageIdx === 1 && R.NAVI_VIDEO_BG >= 0.5) {
+    drawNaviCastHud(K, R, E, anim);
+    return;
+  }
+
+  const alreadyOn = E.page === pageIdx && !E.pageAnim.running;
+  const ox = alreadyOn ? 0 : SLIDE_PX * (1 - anim);
+  const al = alreadyOn ? 1 : anim;
+
+  K.rect(0, 0, 854, 480, 'BG', alreadyOn ? 1 : anim);
+  K.clipRect(0, 38, 854, 405);
+  drawSubPage(K, R, E, pageIdx, ox, al, anim >= 0.96, true);
+  if (pageIdx === 3 || pageIdx === 4) {
+    K.xform(ox, 0, al);
+    K.text('F0', 834, 424, '< 返回', 'DIM', 2);
+    K.xreset();
+  }
+  K.unclipRect();
+  drawChromeAndIndicators(K, R, E, pageIdx);
+}
+
+/* ============================================================================
+ * 顶/底常驻栏 + 细线遥测游标 + 转向/双闪指示层
+ * ========================================================================== */
+function drawChromeAndIndicators(K, R, E, fixedPageIdx) {
+  K.rect(0, 36, 854, 2, 'CLINE', 1);
+  K.rect(0, 443, 854, 1, 'CLINE', 1);
+
+  drawTopChrome(K, R, E, 1, 1, fixedPageIdx);
+  drawBottomChrome(K, R, E, 1, fixedPageIdx);
+  drawTurnHazard(K, R, E);
+}
+
+function drawTopChrome(K, R, E, ck, badgeBoot, fixedPageIdx) {
+  if (ck < 0.01) return;
+  K.xform(0, 0, ck);
+  K.fmt('F1', 16, 19, FMT.TIME_HM, 0, 'INK', 0);
+  K.fmt('F1', 72, 19, FMT.DEGC, R.AMB_TEMP, 'DIM', 0);
+  K.text('F0', 840, 19, R.BT_CONN >= 0.5 ? 'GPS  4G' : 'GPS', 'DIM', 2);
+  K.xreset();
+
+  const pk = E.park, cg = E.chg || 0, hh = !!E.hillHold;
+  const pVis = pk * (1 - cg) * badgeBoot;
+  if (pVis > 0.01) {
+    K.xform(0, 10 * (1 - pk), pVis);
+    K.stroke(377, 7, 100, 23, hh ? 'ACC' : 'BORDER_P', 1.5, 1);
+    K.text('F0', 427, 17, hh ? 'H  坡驻' : 'P  驻车', hh ? 'ACC' : 'INK', 1);
+    K.xreset();
+  }
+  if (cg > 0.01) {
+    K.xform(0, 0, cg);
+    K.rect(377, 7, 100, 23, 'REGEN_BG', 1);
+    K.stroke(377, 7, 100, 23, 'REGEN', 1.5, 1);
+    K.text('F0', 427, 17, R.CHARGE_FULL >= 0.5 ? '已充满' : '充电中', 'REGEN', 1);
+    K.xreset();
+  }
+  const rVis = (1 - pk) * (1 - E.fullEnv) * badgeBoot;
+  if (rVis > 0.01) {
+    K.xform(0, -10 * pk, rVis);
+    K.rect(377, 7, 100, 23, 'ACC', 1);
+    K.text('F0', 427, 17, 'R E A D Y', 'BG', 1);
+    K.xreset();
+  }
+  if (E.fullEnv > 0.01) {
+    K.xform(0, 0, E.fullEnv);
+    K.rect(377, 7, 100, 23, 'HOT_BG', 1);
+    K.stroke(377, 7, 100, 23, 'HOT', 1.5, 1);
+    K.text('F0', 427, 17, 'MAX', 'INK', 1);
+    K.xreset();
+  }
+}
+
+/* 底栏：6 粒页点严格对应 0 消息 / 1 导航 / 2 仪表 / 3 音乐 / 4 行程·功率 / 5 设置 */
+function drawBottomChrome(K, R, E, bk, fixedPageIdx) {
+  if (bk < 0.01) return;
+  K.xform(0, 0, bk);
+  K.text('F0', 16, 457, '前', 'DIM', 0);
+  K.fmt('F2', 35, 456, FMT.DEC1, R.F_TP_BAR, 'INK', 0);
+  K.text('F0', 65, 457, 'bar', 'DIM', 0);
+  K.text('F0', 110, 457, '后', 'DIM', 0);
+  K.fmt('F2', 129, 456, FMT.DEC1, R.R_TP_BAR, 'INK', 0);
+  K.text('F0', 159, 457, 'bar', 'DIM', 0);
+
+  const curPage = fixedPageIdx >= 0 ? fixedPageIdx : E.page;
+  const paging = fixedPageIdx < 0 && E.pageAnim && E.pageAnim.running;
+  const pk = paging ? E.pageAnim.k : 1;
+
+  const wts = [0, 0, 0, 0, 0, 0];
+  if (paging) {
+    wts[curPage] = pk;
+    wts[E.pageFrom] = 1 - pk;
+  } else {
+    wts[curPage] = 1;
+  }
+  let dx = 380;
+  for (let i = 0; i < 6; i++) {
+    const pw = 6 + 18 * wts[i];
+    K.rrect(dx, 454, pw, 6, 3, 'DIM2', 1);
+    if (wts[i] > 0.02) K.rrect(dx, 454, pw, 6, 3, 'INK', wts[i]);
+    dx += pw + 8;
+  }
+  if (paging && E.pageFrom !== curPage) {
+    K.xform(0, 0, bk * (1 - pk));
+    K.text('F0', 368, 457, PAGES[E.pageFrom], 'INK', 2);
+    K.xform(0, 0, bk * pk);
+    K.text('F0', 368, 457, PAGES[curPage], 'INK', 2);
+    K.xform(0, 0, bk);
+  } else {
+    K.text('F0', 368, 457, PAGES[curPage], 'INK', 2);
+  }
+
+  K.text('F0', 520, 457, '续航', 'DIM', 0);
+  K.fmt('F2', 550, 456, FMT.INT, R.RANGE_KM, 'INK', 0);
+  K.text('F0', 576, 457, 'km', 'DIM', 0);
+  K.text('F0', 650, 457, '总里程', 'DIM', 0);
+  K.fmt('F2', 754, 456, FMT.INT, R.ODO_KM, 'INK', 2);
+  K.text('F0', 760, 457, 'km', 'DIM', 0);
+  K.xreset();
+}
+
+function drawGearRoller(K, x, y, w, h, E, alpha) {
+  const fromG = clamp(Math.round(E.gFrom), 0, 6);
+  const toG = clamp(Math.round(E.gTo), 0, 6);
+  const pk = E.park, hh = !!E.hillHold;
+  const drawOne = (gid, dy) => {
+    const spr = (gid === 0 && hh) ? 'GEAR_H' : GEAR_SPRITES[gid];
+    const sz = K.spriteSize(spr);
+    const sx = x + (w - sz.w) / 2;
+    const sy = y + (h - sz.h) / 2 + dy;
+    if (gid === 0 && hh) {
+      K.sprite(spr, sx, sy, 'ACC', alpha);
+    } else {
+      if (1 - pk > 0.01) K.sprite(spr, sx, sy, 'ACC', (1 - pk) * alpha);
+      if (pk > 0.01) K.sprite(spr, sx, sy, 'INK', pk * alpha);
+    }
+  };
+  K.clipRect(x, y, w, h);
+  if (E.shift.running && fromG !== toG) {
+    const k = E.shift.k, dir = toG > fromG ? 1 : -1;
+    drawOne(fromG, -dir * h * k);
+    drawOne(toG, dir * h * (1 - k));
+  } else {
+    drawOne(E.gear, 0);
+  }
+  K.unclipRect();
+}
+
+/* 竖向挡位窗（机械手表日期轮）：总高 134px 严格齐平左侧巨型挡位(y=64..197)，
+ * 中间选框固定在正中(cy=131)，7 挡顺滑滚过、超出窗口自然裁切隐藏且静态无半截字 */
+function drawGearLadder(K, x, y, gFrom, gTo, sk, pk, opa, vertical, hillHold) {
+  if (opa < 0.01) return;
+  const bw = 28, bh = 24;
+  if (vertical) {
+    const winH = 134;
+    const cy = y + winH / 2; /* 64 + 67 = 131，正对左侧巨型挡位中心 */
+    const gap = 28;
+    const iFrom = LADDER_ORDER.indexOf(clamp(Math.round(gFrom), 0, 6));
+    const iTo = LADDER_ORDER.indexOf(clamp(Math.round(gTo), 0, 6));
+    const curIdx = lerp(iFrom, iTo, sk);
+
+    K.clipRect(x - 2, y, bw + 4, winH);
+    for (let j = 0; j < LADDER_ORDER.length; j++) {
+      const m = LADDER_ORDER[j];
+      const dy = (j - curIdx) * gap;
+      const dist = Math.abs(dy);
+      if (dist > 70) continue;
+      const gy = cy + dy;
+      const lbl = (m === 0 && hillHold) ? 'H' : GEARS[m];
+      if (dist < 14) {
+        const wAct = 1 - dist / 14;
+        K.xform(0, 0, opa * (0.68 + 0.32 * wAct));
+        K.text('F1', x + bw / 2, gy, lbl, 'INK', 1);
+      } else {
+        const fade = clamp(1 - (dist - 14) / 58, 0.22, 0.78);
+        K.xform(0, 0, opa * fade);
+        K.text('F1', x + bw / 2, gy, lbl, 'DIM', 1);
+      }
+    }
+    K.xreset();
+    K.unclipRect();
+
+    /* 中间固定选框不动 */
+    const fy = cy - bh / 2;
+    K.xform(0, 0, opa);
+    if (hillHold) {
+      K.stroke(x, fy, bw, bh, 'ACC', 1.5, 1);
+    } else {
+      if (1 - pk > 0.01) K.stroke(x, fy, bw, bh, 'ACC', 1.5, 1 - pk);
+      if (pk > 0.01) K.stroke(x, fy, bw, bh, 'INK', 1.5, pk);
+    }
+    K.xreset();
+    return;
+  }
+
+  /* 横向挡位条（备选 V2/V3 变体用） */
+  const order = [0, 1, 2, 3, 4, 5, 6];
+  const gap = 30;
+  const posOf = (g) => order.indexOf(clamp(Math.round(g), 0, 6)) * gap;
+  const curPos = lerp(posOf(gFrom), posOf(gTo), sk);
+  K.xform(0, 0, opa);
+  for (let j = 0; j < order.length; j++) {
+    const m = order[j];
+    const bx = x + j * gap;
+    K.text('F1', bx + bw / 2, y + 12, GEARS[m], m === clamp(Math.round(gTo), 0, 6) ? 'INK' : 'DIM2', 1);
+  }
+  const fx = x + curPos;
+  if (1 - pk > 0.01) K.stroke(fx, y, bw, 24, 'ACC', 1.5, 1 - pk);
+  if (pk > 0.01) K.stroke(fx, y, bw, 24, 'INK', 1.5, pk);
+  K.xreset();
+}
+
+function drawSlashedSpeed(K, cx, cy, speedVal, actCol, ghostCol, scale) {
+  const sc = scale || 1;
+  K.speed(cx, cy, speedVal, { font: 'F6', scale: sc, ghost: ghostCol, act: actCol });
+  const iv = Math.round(clamp(speedVal, 0, 199));
+  const adv = 122 * sc, dx = 45 * sc, dy = 74 * sc, lw = 13 * sc, yMid = cy + 28 * sc;
+  if (iv < 100) K.line(cx - adv - dx, yMid + dy, cx - adv + dx, yMid - dy, ghostCol, lw, 1, { cap: 'butt' });
+  if (iv < 10)  K.line(cx - dx, yMid + dy, cx + dx, yMid - dy, ghostCol, lw, 1, { cap: 'butt' });
+}
+
+function drawPowerTape(K, x, y, w, h, v, regV, flP, reveal, opa, small, ceilW) {
+  if (opa < 0.01 || reveal < 0.005) return;
+  const red = 7 / 8;
+  const fv = clamp(v, 0, 1);
+  const revW = w * clamp(reveal, 0, 1);
+  const redX = x + w * red, redW = w * (1 - red);
+  const tickH = small ? 26 : 32;
+  const minorH = Math.round(tickH * 0.66);
+  const yBot = y + h - 1;
+  const lblFont = small ? 'F1' : 'F2';
+  const lblY = small ? y + 14 : y + 17;
+  const rightMargin = small ? 22 : 28;
+  const ceilKw = Math.max(DEFAULT_PWR_W, ceilW || DEFAULT_PWR_W) * 0.001;
+  const spec = getPwrScaleSpec(ceilKw);
+  const minorKw = spec.major / spec.sub;
+  const tickStepX = (minorKw / ceilKw) * (w - 2);
+  const lblStepX = (spec.major / ceilKw) * w;
+
+  const drawDynTicks = (colBase, splitRed, hotOn, xMin, xMax) => {
+    let iSub = 0;
+    for (let tx = x; tx <= xMax + 0.5; tx += tickStepX) {
+      if (tx >= xMin - 2) {
+        const th = iSub === 0 ? tickH : minorH;
+        const ty = yBot - th;
+        if (splitRed && tx >= redX - 0.5) {
+          K.rect(tx, ty, 2, th, 'ACC', 1);
+          if (hotOn) K.rect(tx, ty, 2, th, 'HOT', flP);
+        } else {
+          K.rect(tx, ty, 2, th, colBase, 1);
+          if (hotOn) K.rect(tx, ty, 2, th, 'HOT', flP * 0.65);
+        }
+      }
+      iSub = (iSub + 1) >= spec.sub ? 0 : iSub + 1;
+    }
+  };
+
+  const drawDynLabels = (colBase, splitRed, hotOn, skipZero, xMin, xMax) => {
+    if (!skipZero && x + 6 <= xMax + 18) {
+      K.xform(0, 0, opa);
+      K.text(lblFont, x + 6, lblY, '0', colBase, 0);
+      if (hotOn) {
+        K.xform(0, 0, opa * flP * 0.65);
+        K.text(lblFont, x + 6, lblY, '0', 'HOT', 0);
+      }
+    }
+    const fmt = spec.dec1 ? FMT.DEC1 : FMT.INT;
+    for (let vKw = spec.major, lx = x + lblStepX; lx <= xMax; vKw += spec.major, lx += lblStepX) {
+      if (lx < xMin) continue;
+      if (splitRed && lx >= redX - 4) {
+        K.xform(0, 0, opa);
+        K.fmt(lblFont, lx, lblY, fmt, vKw, 'ACC', 1);
+        if (hotOn) {
+          K.xform(0, 0, opa * flP);
+          K.fmt(lblFont, lx, lblY, fmt, vKw, 'HOT', 1);
+        }
+      } else {
+        K.xform(0, 0, opa);
+        K.fmt(lblFont, lx, lblY, fmt, vKw, colBase, 1);
+        if (hotOn) {
+          K.xform(0, 0, opa * flP * 0.65);
+          K.fmt(lblFont, lx, lblY, fmt, vKw, 'HOT', 1);
+        }
+      }
+    }
+    K.xform(0, 0, opa);
+  };
+
+  K.xform(0, 0, opa);
+  K.rect(x, y, revW, h, 'SURF', 1);
+  if (flP > 0.02) K.rect(x, y, revW, h, 'HOT', flP * 0.22);
+  K.stroke(x, y, revW, h, 'LINE', 1, 1);
+  if (flP > 0.02) K.stroke(x, y, revW, h, 'HOT', 1, flP);
+
+  if (reveal > red) {
+    const rwVis = Math.max(0, revW - w * red);
+    if (flP > 0.02) K.rect(redX, y, rwVis, h, 'HOT', flP * 0.48);
+    K.stroke(redX, y, rwVis, h, 'ACC', 1.5, 1);
+    if (flP > 0.02) K.stroke(redX, y, rwVis, h, 'HOT', 1.5, flP);
+  }
+
+  K.clipRect(x, y, revW, h);
+  drawDynTicks('TICK', true, flP > 0.02, x, x + w - 2);
+  drawDynLabels('LBL', true, flP > 0.02, false, x, x + w - rightMargin);
+  K.unclipRect();
+
+  const whiteW = w * Math.min(fv, red);
+  if (whiteW > 1) {
+    K.clipRect(x, y, whiteW, h);
+    K.rect(x, y, whiteW, h, 'INK', 1);
+    if (flP > 0.02) K.rect(x, y, whiteW, h, 'HOT', flP);
+    drawDynTicks('DARK_T', false, false, x, Math.min(x + w - 2, x + whiteW + 2));
+    drawDynLabels('DARK_L', false, false, false, x, Math.min(x + w - rightMargin, x + whiteW + 24));
+    K.unclipRect();
+  }
+
+  if (fv > red) {
+    const hotW = w * (fv - red);
+    K.clipRect(redX, y, hotW, h);
+    K.rect(redX, y, hotW, h, 'ACC', 1);
+    if (flP > 0.02) K.rect(redX, y, hotW, h, 'HOT', flP);
+    drawDynTicks('RED_T', false, false, redX - 2, x + w - 2);
+    drawDynLabels('PURE', false, false, true, redX - 20, x + w - rightMargin);
+    K.unclipRect();
+  }
+
+  if (regV > 0.01) {
+    const rw = w * regV;
+    K.rect(x, y + h - 8, rw, 8, 'REGEN', 0.92);
+    K.rect(x, y, rw, h, 'REGEN', 0.14);
+  }
+
+  if (fv > 0.004) {
+    const cx = x + fv * w - 3;
+    K.rect(cx, y - 4, 3, h + 8, 'ACC', 1);
+    if (flP > 0.02) K.rect(cx, y - 4, 3, h + 8, 'HOT', flP);
+  }
+  K.xreset();
+}
+
+function drawCockpitChargeTape(K, x, y, w, h, R, E, opa) {
+  const soc = clamp(R.BAT_PCT / 100, 0, 1);
+  const full = R.CHARGE_FULL >= 0.5;
+  const sp = ((E.run * 0.45) % 1 + 1) % 1;
+  K.xform(0, 0, opa);
+  K.rect(x, y, w, h, 'SURF', 1);
+  K.stroke(x, y, w, h, 'REGEN', 1.5, 0.85);
+  K.sprite('CHG_TICKS', x, y + h - 30, 'TICK', 1);
+  K.sprite('CHG_LBLS', x, y + 5, 'LBL', 1);
+  const fw = w * soc;
+  if (fw > 1) {
+    K.clipRect(x, y, fw, h);
+    K.rect(x, y, fw, h, 'REGEN', 1);
+    if (!full) K.linearGrad(x + lerp(-90, fw + 20, sp), y, 90, h, 'CLEAR', 'PURE', { dir: 'h', alpha: 0.28 });
+    K.sprite('CHG_TICKS', x, y + h - 30, 'DARK_T', 1);
+    K.sprite('CHG_LBLS', x, y + 5, 'DARK_L', 1);
+    K.unclipRect();
+    K.rect(x + fw - 3, y - 4, 3, h + 8, 'PURE', 1);
+  }
+  K.xreset();
+}
+
+function drawBigReading(K, x, y, label, fmtType, val, unit, col, opa, unitX) {
+  if (opa < 0.01) return;
+  K.xform(0, 0, opa);
+  K.text('F0', x, y + 6, label, 'DIM', 0);
+  K.fmt('F5', x, y + 45, fmtType, val, col, 0);
+  if (unit) K.text('F1', unitX, y + 70, unit, 'DIM', 0);
+  K.xreset();
+}
+
+function drawBigReadingBat(K, x, y, pct, col, opa) {
+  if (opa < 0.01) return;
+  const iv = Math.round(clamp(pct, 0, 100));
+  const ux = iv >= 100 ? x + 122 : iv >= 10 ? x + 84 : x + 46;
+  K.xform(0, 0, opa);
+  K.text('F0', x, y + 6, '电量', 'DIM', 0);
+  K.fmt('F5', x, y + 45, FMT.INT, iv, col, 0);
+  K.text('F1', ux, y + 70, '%', 'DIM', 0);
+  K.xreset();
+}
+
+function drawTripBig(K, x, y, label, fmtType, val) {
+  K.text('F0', x, y + 9, label, 'DIM', 0);
+  K.fmt('F4', x, y + 44, fmtType, val, 'INK', 0);
+}
+
+function drawMetricMini(K, x, y, label, fmtType, val) {
+  K.text('F0', x, y + 9, label, 'DIM', 0);
+  K.fmt('F3', x, y + 36, fmtType, val, 'INK', 0);
+}
+
+/* 融入顶栏仪表结构的转向与双闪指示（与中央徽章等高 y=8..30，避开固件状态区 148..312 / 558..772，
+ * 绝不在主驾驶舱内容上做全局遮罩或大面积渐变覆盖） */
+function drawTurnHazard(K, R, E) {
+  const cyc = E.turnPh / 0.42;
+  const glow = 0.22 + 0.78 * NTM.blinkSoft(E.turnPh);
+
+  /* 左转向：顶栏徽章左侧 55×23 直角灯盒 + 3 枚由内向外流水箭头 + 左侧顶栏细线联动 */
+  if (E.tl > 0.01) {
+    const a = E.tl * glow;
+    K.rect(314, 7, 55, 23, 'REGEN_BG', 0.90 * a);
+    K.stroke(314, 7, 55, 23, 'TURN', 1.5, a);
+    for (let i = 0; i < 3; i++) {
+      const ca = cyc < 1 ? eo4(cyc * 3 - i) : 1 - eo4(cyc - 1);
+      K.sprite('CHEV_L', 350 - i * 15, 12, 'TURN', E.tl * (0.18 + 0.82 * ca));
+    }
+    K.rect(0, 36, 369, 2, 'TURN', 0.95 * a);
+  }
+
+  /* 右转向：顶栏徽章右侧 55×23 直角灯盒 + 3 枚由内向外流水箭头 + 右侧顶栏细线联动 */
+  if (E.tr > 0.01) {
+    const a = E.tr * glow;
+    K.rect(485, 7, 55, 23, 'REGEN_BG', 0.90 * a);
+    K.stroke(485, 7, 55, 23, 'TURN', 1.5, a);
+    for (let i = 0; i < 3; i++) {
+      const ca = cyc < 1 ? eo4(cyc * 3 - i) : 1 - eo4(cyc - 1);
+      K.sprite('CHEV_R', 491 + i * 15, 12, 'TURN', E.tr * (0.18 + 0.82 * ca));
+    }
+    K.rect(485, 36, 369, 2, 'TURN', 0.95 * a);
+  }
+
+  /* 双闪警示：双侧对称红框红底灯盒 + 对称红箭头脉冲 + 顶/底细线警示红轨（零遮挡主区） */
+  if (E.hz > 0.01) {
+    const ha = E.hz * glow;
+    K.rect(314, 7, 55, 23, 'HOT_BG', 0.92 * ha);
+    K.stroke(314, 7, 55, 23, 'HOT', 1.5, ha);
+    K.rect(485, 7, 55, 23, 'HOT_BG', 0.92 * ha);
+    K.stroke(485, 7, 55, 23, 'HOT', 1.5, ha);
+    for (let i = 0; i < 3; i++) {
+      const ca = cyc < 1 ? eo4(cyc * 3 - i) : 1 - eo4(cyc - 1);
+      const pa = E.hz * (0.18 + 0.82 * ca);
+      K.sprite('CHEV_L', 350 - i * 15, 12, 'HOT', pa);
+      K.sprite('CHEV_R', 491 + i * 15, 12, 'HOT', pa);
+    }
+    K.rect(0, 36, 369, 2, 'HOT', 0.95 * ha);
+    K.rect(485, 36, 369, 2, 'HOT', 0.95 * ha);
+    K.rect(0, 443, 854, 1, 'HOT', 0.80 * ha);
+  }
+}
+
+/* 备选变体 V2–V5 */
+function drawAltVariant(K, R, E, V, spd, pwV, spV, reveal, opa, ox, alpha) {
+  const ceilW = Math.max(DEFAULT_PWR_W, E.pwrCeil || DEFAULT_PWR_W);
+  const regenCeil = Math.max(700, 0.35 * ceilW);
+  const regV = clamp(-R.POWER_W / regenCeil, 0, 1);
+  const o = opa * alpha;
+  if (V === 1) {
+    drawPowerTape(K, 20 + ox, 50, 814, 76, pwV, regV, E.flP, reveal, o, false, ceilW);
+    drawGearRoller(K, 24 + ox, 150, 150, 180, E, o);
+    drawGearLadder(K, 24 + ox, 346, E.gFrom, E.gTo, E.shift.running ? E.shift.k : 1, E.park, o, false);
+    K.xform(ox, 0, o);
+    drawSlashedSpeed(K, 468, 240, spd, 'INK', 'GHOST', 0.94);
+    K.text('F0', 626, 330, 'km/h', 'DIM', 2);
+    K.xreset();
+    drawBigReading(K, 668 + ox, 150, '实时功率', FMT.KW_NUM, R.POWER_W, 'kW', E.flP > 0.3 ? 'HOT' : 'INK', o, 814 + ox);
+    drawBigReadingBat(K, 668 + ox, 270, R.BAT_PCT, 'INK', o);
+  } else if (V === 2) {
+    drawMiniTape(K, 20 + ox, 50, 320, 76, spV, 65 / 75, 1, 0, reveal, o);
+    drawMiniTape(K, 514 + ox, 50, 320, 76, pwV, 7 / 8, -1, E.flP, reveal, o);
+    K.xform(ox, 0, o);
+    K.text('F5', 427, 94, GEARS[E.gear], E.gear > 0 ? 'ACC' : 'INK', 1);
+    drawSlashedSpeed(K, 427, 244, spd, 'INK', 'GHOST', 0.86);
+    K.text('F0', 572, 328, 'km/h', 'DIM', 2);
+    K.xreset();
+    drawGearLadder(K, 324 + ox, 354, E.gFrom, E.gTo, E.shift.running ? E.shift.k : 1, E.park, o, false);
+    drawBigReadingBat(K, 24 + ox, 180, R.BAT_PCT, 'INK', o);
+    drawBigReading(K, 648 + ox, 180, '实时功率', FMT.KW_NUM, R.POWER_W, 'kW', E.flP > 0.3 ? 'HOT' : 'INK', o, 796 + ox);
+  } else if (V === 3) {
+    const p0x = 24 + ox, p0y = 148, p1x = 830 + ox, p1y = 70, r = 7 / 8;
+    const lx = (f) => lerp(p0x, p1x, f), ly = (f) => lerp(p0y, p1y, f);
+    const rv = clamp(reveal, 0, 1), lv = pwV * rv;
+    K.line(lx(0), ly(0), lx(Math.min(rv, r)), ly(Math.min(rv, r)), 'TRACK', 6, o, { cap: 'butt' });
+    if (rv > r) K.line(lx(r), ly(r), lx(rv), ly(rv), 'RED_T', 6, o, { cap: 'butt' });
+    if (lv > 0.005) {
+      K.line(lx(0), ly(0), lx(Math.min(lv, r)), ly(Math.min(lv, r)), E.flP > 0.3 ? 'HOT' : 'INK', 6, o, { cap: 'butt' });
+      if (lv > r) K.line(lx(r), ly(r), lx(lv), ly(lv), E.flP > 0.3 ? 'HOT' : 'ACC', 6, o, { cap: 'butt' });
+    }
+    K.xform(ox, 0, o);
+    K.text('F0', 24, 66, '功率 kW', 'DIM', 0);
+    drawSlashedSpeed(K, 444, 266, spd, 'INK', 'GHOST', 0.96);
+    K.text('F0', 610, 362, 'km/h', 'DIM', 2);
+    K.xreset();
+    drawGearRoller(K, 684 + ox, 168, 150, 180, E, o);
+    drawBigReading(K, 24 + ox, 190, '实时功率', FMT.KW_NUM, R.POWER_W, 'kW', E.flP > 0.3 ? 'HOT' : 'INK', o, 174 + ox);
+    drawBigReadingBat(K, 24 + ox, 306, R.BAT_PCT, 'INK', o);
+  } else {
+    drawMiniTape(K, 20 + ox, 46, 814, 54, spV, 65 / 75, 1, 0, reveal, o);
+    K.xform(ox, 0, o);
+    K.rect(20, 114, 500, 316, 'CARD', 1);
+    K.stroke(20, 114, 500, 316, 'ACC', 1, 1);
+    K.text('F0', 36, 130, '车速', 'DIM', 0);
+    K.text('F5', 74, 210, GEARS[E.gear], E.gear > 0 ? 'ACC' : 'INK', 1);
+    drawSlashedSpeed(K, 326, 250, spd, 'INK', 'GHOST', 0.88);
+    K.text('F0', 494, 356, 'km/h', 'DIM', 2);
+    K.rect(530, 114, 304, 152, 'CARD', 1);
+    K.stroke(530, 114, 304, 152, 'LINE', 1, 1);
+    K.seg(546, 228, 272, 20, 20, pwV, { on: E.flP > 0.3 ? 'HOT' : 'INK', grad: 'ACC', offA: 0.14 });
+    K.rect(530, 276, 304, 154, 'CARD', 1);
+    K.stroke(530, 276, 304, 154, 'LINE', 1, 1);
+    K.seg(546, 392, 272, 20, 10, R.BAT_PCT / 100, { on: 'INK', offA: 0.14 });
+    K.xreset();
+    drawBigReading(K, 546 + ox, 126, '实时功率', FMT.KW_NUM, R.POWER_W, 'kW', E.flP > 0.3 ? 'HOT' : 'INK', o, 696 + ox);
+    drawBigReadingBat(K, 546 + ox, 288, R.BAT_PCT, 'INK', o);
+  }
+}
+
+function drawMiniTape(K, x, y, w, h, v, red, dir, flP, reveal, opa) {
+  const fv = clamp(v, 0, 1), rv = clamp(reveal, 0, 1);
+  K.xform(0, 0, opa);
+  K.rect(x, y, w * rv, h, 'SURF', 1);
+  K.stroke(x, y, w * rv, h, 'LINE', 1, 1);
+  const rx = dir > 0 ? x + w * red : x, rw = w * (1 - red);
+  K.stroke(rx, y, rw, h, flP > 0.3 ? 'HOT' : 'ACC', 1.5, 1);
+  const fw = w * Math.min(fv, red);
+  if (fw > 1) K.rect(dir > 0 ? x : x + w - fw, y, fw, h, flP > 0.3 ? 'HOT' : 'INK', 1);
+  if (fv > red) {
+    const hw = w * (fv - red);
+    K.rect(dir > 0 ? rx : x + rw - hw, y, hw, h, flP > 0.3 ? 'HOT' : 'ACC', 1);
+  }
+  if (fv > 0.005) {
+    const nx = dir > 0 ? x + fv * w - 3 : x + w - fv * w;
+    K.rect(nx, y - 4, 3, h + 8, flP > 0.3 ? 'HOT' : 'ACC', 1);
+  }
+  K.xreset();
+}
+
+NTM.run(THEME);
+</script>
+</body>
+</html>

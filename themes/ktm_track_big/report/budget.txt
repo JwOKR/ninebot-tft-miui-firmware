@@ -1,0 +1,36 @@
+NTM1 Theme Budget Report — KTM 赛道 · 大数字 (ktm_track_big)
+================================================================
+File size     : 482,000 B / 1,048,576 B (46.0%)
+Free margin   : 566,576 B
+Fonts         : 8 / 8
+Sprites       : 14 / 64
+Palette       : 35 / 128
+Programs      : 10 / 16
+Code words    : 10811 (172,976 B)
+State slots   : 32 / 32 (cockpit), 2 / 32 (charge)
+
+Programs (op_count vs 16384 fuel limit):
+  PROG_BOOT         start=0     ops=992   (15,872 B)
+  PROG_COCKPIT      start=992   ops=1927  (30,832 B)
+  PROG_LEFT_MENU    start=2919  ops=2420  (38,720 B)
+  PROG_MODAL_PWR    start=5339  ops=1027  (16,432 B)
+  PROG_MODAL_MUSIC  start=6366  ops=502   (8,032 B)
+  PROG_MODAL_TRIP   start=6868  ops=1027  (16,432 B)
+  PROG_MODAL_MSG    start=7895  ops=721   (11,536 B)
+  PROG_MODAL_NAVI   start=8616  ops=1002  (16,032 B)
+  PROG_MODAL_SET    start=9618  ops=1025  (16,400 B)
+  PROG_CHARGE       start=10643 ops=168   (2,688 B)
+
+Fonts breakdown:
+  F0  line_h=15   glyphs=236 rle=True  alpha=37,307 B
+  F1  line_h=18   glyphs=51  rle=True  alpha=8,477 B
+  F2  line_h=20   glyphs=45  rle=True  alpha=9,115 B
+  F3  line_h=28   glyphs=39  rle=True  alpha=12,130 B
+  F4  line_h=42   glyphs=30  rle=True  alpha=20,534 B
+  F5  line_h=64   glyphs=20  rle=True  alpha=13,953 B
+  F6  line_h=200  glyphs=10  rle=False alpha=134,820 B
+  F7  line_h=140  glyphs=12  rle=True  alpha=21,160 B
+
+Sprites total alpha: 40,102 B across 14 sprites
+String pool        : 1,864 B (124 strings)
+L0 validate_ntm    : PASS
