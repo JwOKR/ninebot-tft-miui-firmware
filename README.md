@@ -10,6 +10,14 @@
 
 ## 一、更新记录
 
+### 2026-12-16 - v1.4.0 固件、刷写工具与 EVA 主题更新
+
+- **外置主题引擎扩容与底层特效升级**：单主题包上限由 `384 KB` 提升至 `1 MB`（先释放后加载消除双份堆峰值），支持无损 A8 RLE 精灵/字库压缩、通用 2D 内置特效指令集（裁剪/线段/圆弧/多边形/路径/旋转精灵/渐变光晕/数学扩展/子程序）、双闪寄存器 `NR_HAZARD (41)` 与外置主题自定义待机充电页 `PROG_CHARGE (8)`
+- **开机充电与待机充电动画解耦**：开机解锁状态下插充不再强制锁死全屏，可正常操控菜单与卡片（EVA 主题同步支持开机绿光充电条与待机全屏绿光充电界面）
+- **投屏顶栏 HUD 与行车体验优化**：投屏导航期间顶栏中央新增车速与档位简洁显示；支持坡道驻车 `H` 档显示、新国标 `25 码限速模式` 掉电记忆、顶栏气温 `°C` 单位显示、手机连蓝牙耳机时的音乐播控状态同步、手机来电弹窗独立提示（修复误报胎压异常）、当前行程时长 `hh:mm` 格式与去闪烁修复
+- **多槽位外置主题切换与回切内置加固**：修复安装多套外置主题后设置页/手机端切回内置默认主题异常、删除重传槽位切换报槽位不一致及后台转正后列表按钮版本过期问题
+- **升级提醒**：重新上传新版主题不会自动覆盖正在启用中的旧主题槽位，更新 `eva_system01.ntm` 时请在刷写软件主题管理中**先切回内置或主动删除旧主题槽位**后再上传启用新版
+
 ### 2026-12-15 - v1.3.0 固件、刷写工具与 EVA 主题更新
 
 - 修复蓝牙音乐播放/暂停显示状态反转问题（对齐原厂 `status==2` 播放、`1/3` 暂停极性）
@@ -64,20 +72,20 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 | `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（新主题素材） |
 
 ```text
-文件大小 : 4,157,087 字节
-SHA-256  : 61187CDF92924D143CAEFE75765C594297F892C66281CC9C59EBFF5D23452858
+文件大小 : 4,156,756 字节
+SHA-256  : 78C58C3A10CF286C3D49083B7C23001DD53ADF9A9EB8E3CC0AA4397131FC688A
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
 安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包。
 
-> **⬇ 直接下载（Release）**：[`miosflasher_v1.3.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.3.0/miosflasher_v1.3.0.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.3.0)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.4.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.4.0/miosflasher_v1.4.0.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.4.0)
 
 ```text
-文件大小 : 14,185,686 字节
-SHA-256  : 02F913F3E951786D4C738A0C2978889DCC3E856C6902B20A54FD0539FD7CB38C
+文件大小 : 18,351,234 字节
+SHA-256  : CD70177C5A3338183E57FF5FC04AC015BE9F2F15458B82E261C6B700B9C1BA34
 ```
 
 ### 3. 主题包：`themes/eva_system01.ntm`
@@ -92,15 +100,15 @@ SHA-256  : 02F913F3E951786D4C738A0C2978889DCC3E856C6902B20A54FD0539FD7CB38C
 | 氮气驱动 | 紫色蜂窝背景 + 上下滚动「超載 / 氮气驱动 / 暴走」警示带，中央大号速度 `26 KM/H` |
 
 ```text
-文件大小 : 377,384 字节
-SHA-256  : 47F6F244526065359EA5BC022E020A531B33F977C7AC74720F11D3DD20080DF0
+文件大小 : 348,004 字节
+SHA-256  : 2029DE92F9A5DF80AC6AD765C68947ECFE8E1015E2C949BD0F809D66EDBA6DE3
 ```
 
 ### 4. 如何把主题上传到 TFT 屏幕（用刷写软件）
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.3.0/miosflasher_v1.3.0.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.4.0/miosflasher_v1.4.0.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
 4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表建立连接。
@@ -178,7 +186,7 @@ SHA-256  : 47F6F244526065359EA5BC022E020A531B33F977C7AC74720F11D3DD20080DF0
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,157,087 | `61187CDF92924D14` | v1.3.0，音乐状态/远光常亮与全套指示灯/EVA 3 秒红转紫氮气/主界面左右切歌/即时充电 |
+| `firmware/mios-tft.bin` | 4,156,756 | `78C58C3A10CF286C` | v1.4.0，1MB 主题引擎与通用 2D/RLE/双闪与解耦充电/投屏 HUD/坡道 H 档/25 码记忆/多槽位切回加固 |
 
 ---
 
