@@ -32,6 +32,15 @@
 
 ## 一、更新记录
 
+### 2026-12-19 - v1.6.0 固件、刷写工具与内置三主题更新
+
+- **NTM1 顶部状态栏全自定义与 20 枚原厂状态图标开放**：新增 `NTM_FLAG_CUSTOM_TOPBAR (1<<11)`、扩展状态寄存器 `EXT 189 / 194..197` 与 `HOST_BODY_TB_ICON (11)` 绘制接口，向 `.ntm` 主题直接开放 20 枚原厂车规状态图标掩码（自由排版与着色）；未声明该标志的旧版主题 100% 沿用固件默认顶栏
+- **NTM1 顶部提示 / 故障 / 来电弹窗自定义（`PROG_POPUP`）**：新增 `NTM_FLAG_HAS_POPUP (1<<10)`、`NTM_PROG_POPUP (10)`、`EXT 130..135` 与 `DYN 13..16`，`eva_system01.ntm` 率先接入 NERV/MAGI 战术提示弹窗
+- **米系动能回收标题修复 & EVA 设置页去闪烁（Issue #51）**：修复米系动能回收状态下「动能回收」偶发折行错位，补强 `face_zh -> face_num` XIP 字库回退与 ARMv7-A SMP `DCCIMVAC` 缓存回写；固件为外置静态弹窗增加 0Hz 防抖跳帧，配合 EVA 预烘焙无压缩设置页字库彻底根治多处文字闪烁与时钟漏帧
+- **米系恢复 3 秒音量 `+/-` 提示弹窗 & NTM1 电压接口扩展**：米系内置界面全路径恢复约 3 秒自动隐藏的右上角音量加减图标；NTM1 新增电池包/12V 辅助电压浮点与毫伏寄存器（`EXT 190..193`）及 `NTM_FMT_2DEC (21)` 两位小数格式化
+- **刷机工具内置三套成品主题一键上传**：`miosflasher v1.6.0` 内嵌 **`eva_system01.ntm`（EVA 战术蜂窝）**、**`bmw_id8.ntm`（BMW iDrive 8）** 与 **`ktm_track_big.ntm`（KTM 赛道 · 大数字）**，支持卡片 4 一键上传并启用
+- **升级提醒**：重新上传新版主题不会自动覆盖正在启用中的旧主题槽位，更新主题时请在刷写软件主题管理中**先切回内置或主动删除旧主题槽位**后再上传启用新版
+
 ### 2026-12-17 - v1.5.0 固件、刷写工具与全自绘弹窗主题更新
 
 - **NTM1 虚拟机消息 / 导航 / 设置全自绘扩展**：开放消息队列、导航状态、完整设置分类/行元数据及设备投屏诊断只读扩展寄存器（`EXT 100..279`）、动态 UTF-8 文本槽（`DYN 0..29`，支持动态索引、超宽省略截断与位移透明度联动）、矢量路口转向图标（`HOST_BODY_NAVI_ICON`）与原生设置页入口 `PROG_MODAL_SET (9)`，主题可彻底脱离固件卡片布局自主绘制全部页面，并 100% 向后兼容旧版 `.ntm` 主题包
@@ -102,26 +111,33 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 | `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（新主题素材） |
 
 ```text
-文件大小 : 4,159,275 字节
-SHA-256  : A29EB79D56D0DE860E9EB9A8D7D64FA762D1CCBC492BA877BDE567B9669AA9F4
+文件大小 : 4,158,692 字节
+SHA-256  : B8B2CEE6A099E95A2F774C8B3C428AEE674E531A7A4FC8487E6D7F8C81FEB1D1
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
-安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包。
+安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包；内置 **EVA 战术蜂窝**、**BMW iDrive 8**、**KTM 赛道 · 大数字** 三套 `.ntm` 主题一键上传。
 
-> **⬇ 直接下载（Release）**：[`miosflasher_v1.5.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.5.0/miosflasher_v1.5.0.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.5.0)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.0/miosflasher_v1.6.0.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.0)
 
 ```text
-文件大小 : 14,189,362 字节
-SHA-256  : B0E83898B211531F03B5E399426CFF5D56FA91C1FBEBFF5729801DA1D9E1995C
+文件大小 : 15,660,320 字节
+SHA-256  : D9E3480F596B9FADD9F8663E4D168CA2E66759A7F8840AE16E7137FF9C884BAA
 ```
 
-### 3. 主题包：`themes/eva_system01.ntm`
+### 3. 内置主题包：`themes/*.ntm`
 
-`NTM1` 容器（`magic = NTM1`，版本 `1`），内部标识 `eva_system01`，显示名 **EVA 战术蜂窝**。
-整体为 EVA 初号机配色：黑色蜂窝底纹 + 荧光橙 / 荧光绿描边，中英双语标签。
+以下三套 `NTM1` 主题包均已随 `v1.6.0` 同步发布并直接内置于 `miosflasher v1.6.0`（支持一键上传，亦可单独下载手动导入）：
+
+| 主题包 | 显示名 | 大小 | SHA-256 |
+| :-- | :-- | --: | :-- |
+| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（含 NERV/MAGI 弹窗与 0Hz 防闪烁设置页） | 414,576 字节 | `FB5975C7685E393E634FD53CD5CC53BEB8CB412E725C15EAE54C2D42913924C8` |
+| [`themes/bmw_id8.ntm`](themes/bmw_id8.ntm) | **BMW iDrive 8** | 950,664 字节 | `D0BFC31A0DBBD896E9B9138DAB099427E02B62E765EE2D4C56B428E2DB511F1A` |
+| [`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm) | **KTM 赛道 · 大数字** | 482,000 字节 | `DE5BF4AD90FB6C656D62E5077027C0D66138DC281A2187200BC4C33E960A2E05` |
+
+其中 `eva_system01.ntm` 整体为 EVA 初号机配色：黑色蜂窝底纹 + 荧光橙 / 荧光绿描边，中英双语标签：
 
 | 页面 | 特征 |
 | :-- | :-- |
@@ -129,22 +145,17 @@ SHA-256  : B0E83898B211531F03B5E399426CFF5D56FA91C1FBEBFF5729801DA1D9E1995C
 | 换档极速 | 顶部 `換檔 GEAR UP 03 → 05` 红色横幅、`X1 極速 MODE: FULL`、档位同步 `68%`、右侧功率条与 `OUTPUT` |
 | 氮气驱动 | 紫色蜂窝背景 + 上下滚动「超載 / 氮气驱动 / 暴走」警示带，中央大号速度 `26 KM/H` |
 
-```text
-文件大小 : 376,704 字节
-SHA-256  : 6A26C5380BCF22119EEF1F89E24591C1BC7A38B35F4F62A1EF9599DCD72505D0
-```
-
 ### 4. 如何把主题上传到 TFT 屏幕（用刷写软件）
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.5.0/miosflasher_v1.5.0.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.0/miosflasher_v1.6.0.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
-4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表建立连接。
-5. **添加主题文件**：在软件内选择「主题 / 资源」入口，把 [`themes/eva_system01.ntm`](themes/eva_system01.ntm) 添加进去（也可先把 `.ntm` 拷到手机存储再从软件内选取）。
-6. **上传到 TFT**：确认主题名（如 `eva_system01 / EVA 战术蜂窝`）后点「上传 / 刷写」，等待进度条走完。
-7. **生效**：上传完成后仪表自动重启并刷新资源，即可看到新主题界面；如需回退，重新上传原主题包即可。
+4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表并建立 Wi-Fi Direct 直连。
+5. **一键上传或导入本地 `.ntm`**：在卡片 4「外部主题管理与无线上传」中，可直接点击内置的 **EVA 战术蜂窝 / BMW iDrive 8 / KTM 赛道 · 大数字** 一键上传按钮，或点击「选择本地 `.ntm` 主题包」选取任意第三方主题上传。
+6. **上传到 TFT**：等待上传与校验进度条走完，软件会自动激活并刷新已装主题列表。
+7. **生效**：上传完成后仪表即时热切换生效（支持防变砖试跑自动保护）；如需回退，点击「切回内置默认主题」或在仪表设置中切换即可。
 
 > ⚠️ **更新主题提醒**：上传新版 `.ntm` 不会自动覆盖当前正在使用中的旧主题槽位，更新主题时请在 `miosflasher` 主题列表中**主动删除旧的主题槽位**。
 > ⚠️ 上传过程中**保持仪表供电、不要锁车、不要远离蓝牙范围**；中途断开可能导致主题残缺，重试前先给仪表断电重启一次。
@@ -216,7 +227,7 @@ SHA-256  : 6A26C5380BCF22119EEF1F89E24591C1BC7A38B35F4F62A1EF9599DCD72505D0
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,159,275 | `A29EB79D56D0DE86` | v1.5.0，NTM1 消息/导航/设置全自绘扩展、车载蓝牙歌词与蓝牙耳机播放态/软进度修复（向后兼容旧主题） |
+| `firmware/mios-tft.bin` | 4,158,692 | `B8B2CEE6A099E95A` | v1.6.0，开放 NTM1 顶栏全自定义（20 枚原厂图标掩码）与弹窗自定义、电压寄存器、米系 3s 音量弹窗及动能回收/EVA 闪烁修复 |
 
 ---
 
@@ -232,7 +243,9 @@ ninebot-tft-miui-firmware/
 │   └── miosflasher.apk              # 安卓刷写工具
 ├── themes/
 │   ├── eva_system01.ntm             # EVA 战术蜂窝主题包
-│   └── ktm_track_big/               # KTM 赛道 · 大数字主题源码、编译脚本、报告与 ktm_track_big.ntm 成品包
+│   ├── bmw_id8.ntm                  # BMW iDrive 8 主题包
+│   ├── ktm_track_big.ntm            # KTM 赛道 · 大数字主题包
+│   └── ktm_track_big/               # KTM 赛道 · 大数字主题参考示例与成品包
 ├── previews/                        # 新主题实机预览（3 张）
 └── images/                          # 米系 UI 界面截图（4 张）
 ```
