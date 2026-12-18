@@ -19,6 +19,17 @@
 
 ---
 
+## 🎨 社区第三方主题分享
+
+> 说明：以下主题均由**社区其他开发者独立制作并开源分享**（非本仓库作者制作），欢迎前往对应作者的 GitHub 仓库查看详情、下载 `.ntm` 主题包并点 Star 支持！
+
+| 主题名 | 主题预览 | 作者 | 作者 GitHub |
+| :-- | :--: | :--: | :-- |
+| [**鸣潮 · 爱弥斯（星海唱片）**](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) | <a href="https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath"><img src="https://raw.githubusercontent.com/huoranxuanyuan/MiOS-NTM-Aemeath/main/previews/record.png" width="260" alt="鸣潮 · 爱弥斯（星海唱片）"/></a> | `huoranxuanyuan` | [@huoranxuanyuan](https://github.com/huoranxuanyuan) · [主题仓库](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) |
+| [**鸣潮 · 爱弥斯（隧者装甲）**](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) | <a href="https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath"><img src="https://raw.githubusercontent.com/huoranxuanyuan/MiOS-NTM-Aemeath/main/previews/armor.png" width="260" alt="鸣潮 · 爱弥斯（隧者装甲）"/></a> | `huoranxuanyuan` | [@huoranxuanyuan](https://github.com/huoranxuanyuan) · [主题仓库](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) |
+
+---
+
 ## 一、更新记录
 
 ### 2026-12-17 - v1.5.0 固件、刷写工具与全自绘弹窗主题更新
