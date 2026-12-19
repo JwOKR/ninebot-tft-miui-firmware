@@ -32,6 +32,13 @@
 
 ## 一、更新记录
 
+### 2026-12-19 - v1.6.1 固件、刷写工具与 EVA 倒车动画更新
+
+- **蓝牙多媒体未连接音量守卫 & NTM1 音量接口开放**：对齐原厂 2.5.15 规则，蓝牙多媒体未连接时在音乐页拨滚轮上/下键不再弹音量提示且不下发音量指令；新增只读音量寄存器 `EXT 136..139` 与 `NTM_FLAG_CUSTOM_VOLUME (1<<12)`（未声明该标志的旧外置主题由固件自动叠显约 3 秒音量提示窗，EVA 主题同步接入自绘 NERV 音量 HUD）
+- **NTM1 原厂级天气预报寄存器与 20 枚内置 `30×38` 天气图标**：开放天气只读寄存器 `EXT 280..284`、动态天气文本槽 `DYN_WEATHER_TEXT (9)` 并修正昼夜极性，同时在 `HOST_BODY_TB_ICON (11)` 中扩展 `TB_ICON 20..39` 共 20 枚内置 `30×38` 原厂级天气图标掩码（晴/夜晴/多云/雨/雪/雾/霾/雷阵雨等）
+- **NTM1 独立倒车状态寄存器 `EXT_IND_REVERSE (198)` & EVA 红色氮气倒车动画**：60 FPS 直接映射车辆真实倒车状态，与 ~3 秒系统通知超时彻底解耦（保持 `NR_GEAR_ID` / `NR_READY` 编码兼容）；米系内置界面支持实时 `R` 挡倒车显示；`eva_system01.ntm` 接入红色氮气风格倒车界面（中央显示「倒車中」与 `REVERSE 倒車模式`，持续超 3 秒保持红底不切紫并自动屏蔽冗余系统倒车提示条，退出后平滑恢复常规驾驶舱）
+- **升级提醒**：重新上传新版主题不会自动覆盖正在启用中的旧主题槽位，更新 `eva_system01.ntm` 时请在刷写软件主题管理中**先切回内置或主动删除旧主题槽位**后再上传启用新版
+
 ### 2026-12-19 - v1.6.0 固件、刷写工具与内置三主题更新
 
 - **NTM1 顶部状态栏全自定义与 20 枚原厂状态图标开放**：新增 `NTM_FLAG_CUSTOM_TOPBAR (1<<11)`、扩展状态寄存器 `EXT 189 / 194..197` 与 `HOST_BODY_TB_ICON (11)` 绘制接口，向 `.ntm` 主题直接开放 20 枚原厂车规状态图标掩码（自由排版与着色）；未声明该标志的旧版主题 100% 沿用固件默认顶栏
@@ -111,29 +118,29 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 | `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（新主题素材） |
 
 ```text
-文件大小 : 4,158,692 字节
-SHA-256  : B8B2CEE6A099E95A2F774C8B3C428AEE674E531A7A4FC8487E6D7F8C81FEB1D1
+文件大小 : 4,160,663 字节
+SHA-256  : 8AF82440CB71CC59CF2764CCF469D9BD1CCB012B08F8F982FDF74460511BE638
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
 安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包；内置 **EVA 战术蜂窝**、**BMW iDrive 8**、**KTM 赛道 · 大数字** 三套 `.ntm` 主题一键上传。
 
-> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.0.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.0/miosflasher_v1.6.0.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.0)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.1.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.1/miosflasher_v1.6.1.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.1)
 
 ```text
-文件大小 : 15,660,320 字节
-SHA-256  : D9E3480F596B9FADD9F8663E4D168CA2E66759A7F8840AE16E7137FF9C884BAA
+文件大小 : 15,688,564 字节
+SHA-256  : 4DAC72E83FB3218943870603B10279715FB4238F6AD18EC0E2383FE0349167AB
 ```
 
 ### 3. 内置主题包：`themes/*.ntm`
 
-以下三套 `NTM1` 主题包均已随 `v1.6.0` 同步发布并直接内置于 `miosflasher v1.6.0`（支持一键上传，亦可单独下载手动导入）：
+以下三套 `NTM1` 主题包均已随 `v1.6.1` 同步发布并直接内置于 `miosflasher v1.6.1`（支持一键上传，亦可单独下载手动导入）：
 
 | 主题包 | 显示名 | 大小 | SHA-256 |
 | :-- | :-- | --: | :-- |
-| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（含 NERV/MAGI 弹窗与 0Hz 防闪烁设置页） | 414,576 字节 | `FB5975C7685E393E634FD53CD5CC53BEB8CB412E725C15EAE54C2D42913924C8` |
+| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（含红色氮气「倒車中」倒车动画、NERV 音量/提示弹窗与 0Hz 防闪烁设置页） | 440,768 字节 | `C89A392140CA7C2DF33880700CB79C9874DE580FBD9FC6A5F2CDD6D9E16000C7` |
 | [`themes/bmw_id8.ntm`](themes/bmw_id8.ntm) | **BMW iDrive 8** | 950,664 字节 | `D0BFC31A0DBBD896E9B9138DAB099427E02B62E765EE2D4C56B428E2DB511F1A` |
 | [`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm) | **KTM 赛道 · 大数字** | 482,000 字节 | `DE5BF4AD90FB6C656D62E5077027C0D66138DC281A2187200BC4C33E960A2E05` |
 
@@ -144,12 +151,13 @@ SHA-256  : D9E3480F596B9FADD9F8663E4D168CA2E66759A7F8840AE16E7137FF9C884BAA
 | 主界面 | 内部电源 `76%` 电池条、续航 `41 km`、同步率 `SYNC 100%`、中央速度大字、助力档 `A` 六边形、输出 `0.0 kW` 与峰值、底部双胎压 `2.4 / 2.5 bar` 与实时波形 |
 | 换档极速 | 顶部 `換檔 GEAR UP 03 → 05` 红色横幅、`X1 極速 MODE: FULL`、档位同步 `68%`、右侧功率条与 `OUTPUT` |
 | 氮气驱动 | 紫色蜂窝背景 + 上下滚动「超載 / 氮气驱动 / 暴走」警示带，中央大号速度 `26 KM/H` |
+| 倒车模式 | 红色蜂窝呼吸底纹 + 上下反向滚动「警告 / 倒車注意」警示带，中央 CRT 扫描线大字「倒車中」 |
 
 ### 4. 如何把主题上传到 TFT 屏幕（用刷写软件）
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.0/miosflasher_v1.6.0.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.1/miosflasher_v1.6.1.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
 4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表并建立 Wi-Fi Direct 直连。
@@ -227,7 +235,7 @@ SHA-256  : D9E3480F596B9FADD9F8663E4D168CA2E66759A7F8840AE16E7137FF9C884BAA
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,158,692 | `B8B2CEE6A099E95A` | v1.6.0，开放 NTM1 顶栏全自定义（20 枚原厂图标掩码）与弹窗自定义、电压寄存器、米系 3s 音量弹窗及动能回收/EVA 闪烁修复 |
+| `firmware/mios-tft.bin` | 4,160,663 | `8AF82440CB71CC59` | v1.6.1，新增蓝牙音量守卫与 NTM1 音量/天气+20 枚天气图标/EXT_IND_REVERSE 独立倒车接口及米系 R 挡显示 |
 
 ---
 
