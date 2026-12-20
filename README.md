@@ -32,6 +32,13 @@
 
 ## 一、更新记录
 
+### 2026-12-20 - v1.6.2 固件、刷写工具与来电通话交互修复
+
+- **修复来电响铃通知与蓝牙通话全流程交互（对齐原厂 2.5.15）**：手机来电响铃阶段（`bts_incoming_status == 1 / 6`）实时弹出持续可操作的来电界面与操作提示，支持**滚轮向下接听**、**滚轮向上拒接/挂断**；接通通话阶段（`bts_incoming_status == 2`）持续显示联系人与通话计时，支持**按滚轮确认键挂断**、**滚轮上下键调节通话音量**并联动音量 HUD 反馈
+- **开放 NTM1 通话状态寄存器与纯净 `DYN_POPUP_BODY` 子索引接口**：新增只读通话寄存器 `EXT_CALL_STATE (285)`（`0=空闲, 1=来电响铃, 2=通话中`）与 `EXT_CALL_ELAPSED_S (286)`（通话秒数）；`DYN_POPUP_BODY (4)` 默认 `sub_idx = 0` 输出不拼操作提示语的干净正文，并开放 `sub_idx = 1` 纯联系人 `"姓名 (号码)"` 与 `sub_idx = 2` 通话计时 `"MM:SS"`；`eva_system01.ntm` 同步接入来电响铃与通话中双态交互弹窗
+- **修正设置菜单「动能回收」三档选项文案**：对齐原厂 2.5.15 车辆属性语义，将米系内置设置与 NTM 设置页中的动能回收三档文案修正为 **「关闭 / 弱 / 标准」**
+- **升级提醒**：重新上传新版主题不会自动覆盖正在启用中的旧主题槽位，更新 `eva_system01.ntm` 时请在刷写软件主题管理中**先切回内置或主动删除旧主题槽位**后再上传启用新版
+
 ### 2026-12-19 - v1.6.1 固件、刷写工具与 EVA 倒车动画更新
 
 - **蓝牙多媒体未连接音量守卫 & NTM1 音量接口开放**：对齐原厂 2.5.15 规则，蓝牙多媒体未连接时在音乐页拨滚轮上/下键不再弹音量提示且不下发音量指令；新增只读音量寄存器 `EXT 136..139` 与 `NTM_FLAG_CUSTOM_VOLUME (1<<12)`（未声明该标志的旧外置主题由固件自动叠显约 3 秒音量提示窗，EVA 主题同步接入自绘 NERV 音量 HUD）
@@ -118,29 +125,29 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 | `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（新主题素材） |
 
 ```text
-文件大小 : 4,160,663 字节
-SHA-256  : 8AF82440CB71CC59CF2764CCF469D9BD1CCB012B08F8F982FDF74460511BE638
+文件大小 : 4,160,624 字节
+SHA-256  : C00844A285EEA982A388307FDA6DBB584A6C417A9898238932CB5CBCE95A09E0
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
 安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包；内置 **EVA 战术蜂窝**、**BMW iDrive 8**、**KTM 赛道 · 大数字** 三套 `.ntm` 主题一键上传。
 
-> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.1.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.1/miosflasher_v1.6.1.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.1)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.2.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.2/miosflasher_v1.6.2.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.2)
 
 ```text
-文件大小 : 15,688,564 字节
-SHA-256  : 4DAC72E83FB3218943870603B10279715FB4238F6AD18EC0E2383FE0349167AB
+文件大小 : 15,687,664 字节
+SHA-256  : 4B7CAB91553623F7D104EDCEE2200B4AACF3570BAC4941A4D5042B982DA28D68
 ```
 
 ### 3. 内置主题包：`themes/*.ntm`
 
-以下三套 `NTM1` 主题包均已随 `v1.6.1` 同步发布并直接内置于 `miosflasher v1.6.1`（支持一键上传，亦可单独下载手动导入）：
+以下三套 `NTM1` 主题包均已随 `v1.6.2` 同步发布并直接内置于 `miosflasher v1.6.2`（支持一键上传，亦可单独下载手动导入）：
 
 | 主题包 | 显示名 | 大小 | SHA-256 |
 | :-- | :-- | --: | :-- |
-| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（含红色氮气「倒車中」倒车动画、NERV 音量/提示弹窗与 0Hz 防闪烁设置页） | 440,768 字节 | `C89A392140CA7C2DF33880700CB79C9874DE580FBD9FC6A5F2CDD6D9E16000C7` |
+| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（含双态来电响铃/通话交互弹窗、红色氮气「倒車中」倒车动画、NERV 音量/提示弹窗与 0Hz 防闪烁设置页） | 439,936 字节 | `549F2597DDF945C2E908C7F545DD04BFB6306F0D23CEA222E88548C64B15FDFC` |
 | [`themes/bmw_id8.ntm`](themes/bmw_id8.ntm) | **BMW iDrive 8** | 950,664 字节 | `D0BFC31A0DBBD896E9B9138DAB099427E02B62E765EE2D4C56B428E2DB511F1A` |
 | [`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm) | **KTM 赛道 · 大数字** | 482,000 字节 | `DE5BF4AD90FB6C656D62E5077027C0D66138DC281A2187200BC4C33E960A2E05` |
 
@@ -157,7 +164,7 @@ SHA-256  : 4DAC72E83FB3218943870603B10279715FB4238F6AD18EC0E2383FE0349167AB
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.1/miosflasher_v1.6.1.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.2/miosflasher_v1.6.2.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
 4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表并建立 Wi-Fi Direct 直连。
@@ -235,7 +242,7 @@ SHA-256  : 4DAC72E83FB3218943870603B10279715FB4238F6AD18EC0E2383FE0349167AB
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,160,663 | `8AF82440CB71CC59` | v1.6.1，新增蓝牙音量守卫与 NTM1 音量/天气+20 枚天气图标/EXT_IND_REVERSE 独立倒车接口及米系 R 挡显示 |
+| `firmware/mios-tft.bin` | 4,160,624 | `C00844A285EEA982` | v1.6.2，修复蓝牙来电响铃/通话全流程滚轮操作、动能回收三档文案，新增 NTM1 通话状态寄存器与纯净 DYN_POPUP_BODY 接口 |
 
 ---
 
