@@ -32,6 +32,16 @@
 
 ## 一、更新记录
 
+### 2026-12-22 - v1.6.3 固件、刷写工具与「小米澎湃 OS · 光域」全量版主题发布
+
+> 🚨 **重要说明（强烈推荐导入全量版 MiOS 主题包 `xiaomi_os.ntm`）**：由于仪表原厂系统固件分区（A7 NOR XIP）剩余空间不足，**固件内置的默认 MiOS（米系）界面已无法再进行大规模视觉与动效扩展**。本版已将完整体 **「小米澎湃 OS · 光域」全量版主题包（[`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm)）** 独立打包并置顶于 `miosflasher v1.6.3` 内置主题列表第 1 位（写入独立的 `/data` 分区，不受系统固件空间限制）——**刷机后请直接在刷写工具卡片 4 一键导入并启用全量版，即可享受完整的 MiOS 主题体验！**
+
+- **置顶新增 MiOS 全量版外置主题包 `xiaomi_os.ntm`（小米澎湃 OS · 光域）**：11 程序全量外置完全体，完整包含霓虹车身流光开机大典、`Conthrax SemiBold` 主座舱车速与双翼数字、1:1 双翼椭圆波空间扩散切档、风味超级岛（HyperIsland，插枪大胶囊展示后平滑收缩归位顶栏中央顺时针电量环，来电/通话/预警/音量全程胶囊）、60fps 呼吸掠影绿光车身剪影待机充电、顶栏等比例天气图标、1:1 流光转向条与全屏无黑边 YU7 金点阵氮气冲击波
+- **冷热开机自动跳过原厂开机视频 & 帧缓冲纯黑无闪交接**：冷热启动默认跳过原厂 `boot.mp4` 开机视频（`PROP_BOOT_ANIM_STATUS = 2`），配合 LCDC 帧缓冲纯黑遮罩交接与外置主题冷启动防闪门控，彻底消除开机交接瞬间的原厂画面残影闪烁，直接无缝进入主题专属开机动画
+- **全车型 `E / C / F / D / ES / S` 档位完整适配 & `EXT_GEAR_RAW (199)`**：开放原始总线档位只读寄存器 `EXT_GEAR_RAW (199)`，米系内置界面、投屏顶栏 HUD 档位胶囊（`[C]` / `[D]` / `[ES]` / `[F]` / `[S]`）以及新版 `xiaomi_os.ntm`、`eva_system01.ntm` 全面适配全系列车型档位显示与换挡提示
+- **氮气算法优化、四档灵敏度持久化与原车物理氮气直通**：支持动态追踪当前档位功率上限与 4 档氮气灵敏度调节（含掉电持久化记忆）；带原车物理氮气的车型零延迟直通触发、松键即退且不误触发模拟氮气
+- **升级提醒**：重新上传新版主题不会自动覆盖正在启用中的旧主题槽位，更新 `xiaomi_os.ntm` 或 `eva_system01.ntm` 时请在刷写软件主题管理中**先切回内置或主动删除旧主题槽位**后再上传启用新版
+
 ### 2026-12-20 - v1.6.2 固件、刷写工具与来电通话交互修复
 
 - **修复来电响铃通知与蓝牙通话全流程交互（对齐原厂 2.5.15）**：手机来电响铃阶段（`bts_incoming_status == 1 / 6`）实时弹出持续可操作的来电界面与操作提示，支持**滚轮向下接听**、**滚轮向上拒接/挂断**；接通通话阶段（`bts_incoming_status == 2`）持续显示联系人与通话计时，支持**按滚轮确认键挂断**、**滚轮上下键调节通话音量**并联动音量 HUD 反馈
@@ -125,29 +135,32 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 | `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（新主题素材） |
 
 ```text
-文件大小 : 4,160,624 字节
-SHA-256  : C00844A285EEA982A388307FDA6DBB584A6C417A9898238932CB5CBCE95A09E0
+文件大小 : 4,162,727 字节
+SHA-256  : 8AAAC7090F0C785706A96BAC9C4D962C7EAA532520F1912975CF80536A6DD65B
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
-安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包；内置 **EVA 战术蜂窝**、**BMW iDrive 8**、**KTM 赛道 · 大数字** 三套 `.ntm` 主题一键上传。
+安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包；内置置顶 **小米澎湃 OS · 光域（MiOS 全量版）** 以及 **EVA 战术蜂窝**、**BMW iDrive 8**、**KTM 赛道 · 大数字** 共四套 `.ntm` 主题一键上传。
 
-> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.2.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.2/miosflasher_v1.6.2.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.2)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.3.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.3/miosflasher_v1.6.3.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.3)
 
 ```text
-文件大小 : 15,687,664 字节
-SHA-256  : 4B7CAB91553623F7D104EDCEE2200B4AACF3570BAC4941A4D5042B982DA28D68
+文件大小 : 17,584,542 字节
+SHA-256  : 8D0A9554795536CC7E61CE852F1CDD28C56903589541A9571001204DB7AF1CE5
 ```
 
 ### 3. 内置主题包：`themes/*.ntm`
 
-以下三套 `NTM1` 主题包均已随 `v1.6.2` 同步发布并直接内置于 `miosflasher v1.6.2`（支持一键上传，亦可单独下载手动导入）：
+> 💡 **着重说明**：由于仪表原厂系统分区（XIP）剩余空间不足，固件内置的默认 MiOS 界面已无法继续大规模扩展字库、图层与复杂动效。**强烈推荐刷机后直接导入置顶第 1 位的 [`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm) 全量版主题包，即可享受完整体的 MiOS 主题视觉与全套动效！**
+
+以下四套 `NTM1` 主题包均已随 `v1.6.3` 同步发布并直接内置于 `miosflasher v1.6.3`（支持一键上传，亦可单独下载手动导入）：
 
 | 主题包 | 显示名 | 大小 | SHA-256 |
 | :-- | :-- | --: | :-- |
-| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（含双态来电响铃/通话交互弹窗、红色氮气「倒車中」倒车动画、NERV 音量/提示弹窗与 0Hz 防闪烁设置页） | 439,936 字节 | `549F2597DDF945C2E908C7F545DD04BFB6306F0D23CEA222E88548C64B15FDFC` |
+| [`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm) | **小米澎湃 OS · 光域（MiOS 全量版 · 推荐导入）**（霓虹车身开机、风味超级岛、60fps 掠影待机充电、全屏金点阵氮气与全套自绘页面） | 886,664 字节 | `A2C3BC11779E8335FD0F62EDED534E67062FA252BA4404D7BA689531D86A44CB` |
+| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（新增 `E/C/F/D/ES/S` 全车型档位适配，含双态来电/通话弹窗、红色氮气「倒車中」动画与 0Hz 防闪烁设置页） | 463,316 字节 | `9014288DAF28EA9E7B53BC39DF85CC0720CD0A70A237209E0B73A52D73F2BB2B` |
 | [`themes/bmw_id8.ntm`](themes/bmw_id8.ntm) | **BMW iDrive 8** | 950,664 字节 | `D0BFC31A0DBBD896E9B9138DAB099427E02B62E765EE2D4C56B428E2DB511F1A` |
 | [`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm) | **KTM 赛道 · 大数字** | 482,000 字节 | `DE5BF4AD90FB6C656D62E5077027C0D66138DC281A2187200BC4C33E960A2E05` |
 
@@ -164,11 +177,11 @@ SHA-256  : 4B7CAB91553623F7D104EDCEE2200B4AACF3570BAC4941A4D5042B982DA28D68
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.2/miosflasher_v1.6.2.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.3/miosflasher_v1.6.3.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
 4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表并建立 Wi-Fi Direct 直连。
-5. **一键上传或导入本地 `.ntm`**：在卡片 4「外部主题管理与无线上传」中，可直接点击内置的 **EVA 战术蜂窝 / BMW iDrive 8 / KTM 赛道 · 大数字** 一键上传按钮，或点击「选择本地 `.ntm` 主题包」选取任意第三方主题上传。
+5. **一键上传或导入本地 `.ntm`**：在卡片 4「外部主题管理与无线上传」中，可直接点击置顶的 **小米澎湃 OS · 光域（MiOS 全量版）** 或 **EVA 战术蜂窝 / BMW iDrive 8 / KTM 赛道 · 大数字** 一键上传按钮，或点击「选择本地 `.ntm` 主题包」选取任意第三方主题上传。
 6. **上传到 TFT**：等待上传与校验进度条走完，软件会自动激活并刷新已装主题列表。
 7. **生效**：上传完成后仪表即时热切换生效（支持防变砖试跑自动保护）；如需回退，点击「切回内置默认主题」或在仪表设置中切换即可。
 
@@ -242,7 +255,7 @@ SHA-256  : 4B7CAB91553623F7D104EDCEE2200B4AACF3570BAC4941A4D5042B982DA28D68
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,160,624 | `C00844A285EEA982` | v1.6.2，修复蓝牙来电响铃/通话全流程滚轮操作、动能回收三档文案，新增 NTM1 通话状态寄存器与纯净 DYN_POPUP_BODY 接口 |
+| `firmware/mios-tft.bin` | 4,162,727 | `8AAAC7090F0C7857` | v1.6.3，适配 E/C/F/D/ES/S 全档位与 EXT_GEAR_RAW、冷热开机跳过原厂视频无闪交接、氮气灵敏度与物理氮气直通，配套发布 MiOS 全量版外置主题 |
 
 ---
 
@@ -257,6 +270,7 @@ ninebot-tft-miui-firmware/
 ├── apk/
 │   └── miosflasher.apk              # 安卓刷写工具
 ├── themes/
+│   ├── xiaomi_os.ntm                # 小米澎湃 OS · 光域（MiOS 全量版主题包，推荐导入）
 │   ├── eva_system01.ntm             # EVA 战术蜂窝主题包
 │   ├── bmw_id8.ntm                  # BMW iDrive 8 主题包
 │   ├── ktm_track_big.ntm            # KTM 赛道 · 大数字主题包
