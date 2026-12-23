@@ -32,6 +32,13 @@
 
 ## 一、更新记录
 
+### 2026-12-23 - v1.6.5 固件、刷写工具与四套内置主题全量升级
+
+- **新增固件级全屏「主题管理」列表页 & 四套内置主题全面升级独立一级菜单（`NTM_FLAG_SET_CAT4_THEME`）**：设置菜单新增固件 C 直绘全屏「主题管理」List 页（滚轮上下浏览零读盘、零内存分配，按确认键才实际加载切换，左键返回设置，彻底告别逐槽位实时读盘卡顿）；内置四套主题（[`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm)、[`themes/eva_system01.ntm`](themes/eva_system01.ntm)、[`themes/bmw_id8.ntm`](themes/bmw_id8.ntm)、[`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm)）全部重新编译升级，接入设置左侧第 5 项独立一级菜单「主题管理」（历史旧版 `.ntm` 主题 100% 兼容，在原「仪表设置 -> 主题管理」按确认/右键同样弹出全屏列表）
+- **修复 TCS 关闭切入 X1 / X2 档误显开启**：严格对齐九号原厂 2.5.15 `(PROP_TCS_ONOFF & 0xFF) == 1` 判定规则，实车关闭 TCS 后切入 X1 / X2 档上报 `2`（赛道关闭态）时，内置界面与所有外置 `.ntm` 主题（`EXT_SYS_TCS_ON = 164`）均正确显示为关闭
+- **修复大体积主题切换内存竞争（误报 `status=4`）、加速 CRC32 校验与坏槽位自动跳过**：将内置卡片 `1.23 MB` 静态背景缓存迁至纯 XIP PSRAM 分配并随外置主题切换即时释放，彻底保留主堆空间给大体积主题包；`ntm_apply_step_delta` 遇到损坏或隔离槽位时自动按滚轮方向继续跳过；`ntm_crc32` 升级半字节查表加速（快约 4 倍）并复用试跑校验缓冲减少二次读盘；`miosflasher v1.6.5` 新增切换/提交 `Poll timed out` 自动回查目录对账与 `[试跑未转正]` 状态提示
+- **升级提醒**：因系统分区（XIP）空间不足，固件内置默认 MiOS 已无法继续大规模扩展，**强烈建议刷机后导入置顶全量版 `xiaomi_os.ntm` 体验完整 MiOS 主题**；本版四套内置 `.ntm` 主题均已同步更新，更新主题前请在 `miosflasher` 中**先切回内置或主动删除旧主题槽位**后再上传启用新版
+
 ### 2026-12-23 - v1.6.4 固件、刷写工具与「小米澎湃 OS · 光域」全量版主题升级
 
 - **`/data` 分区容量可视化、大主题防碎片原子提交与安全文件管理**：修复大体积外置主题（如 `bmw_id8.ntm` 950 KB / `xiaomi_os.ntm` 892 KB）在车机内存碎片化时 `COMMIT` 报 `status=4` 失败问题（非投屏态自动回退至 `2.46 MiB` XIP PSRAM 堆校验并立即释放，通过 `rename` 原子落盘实现零双倍写 Flash 与零双份空间占用），开机与上传前自动回收旧 A/B 主题及 `stage.tmp` 残留；`miosflasher v1.6.4` 卡片 4 新增 `/data` 容量进度条、一键残留清理与只读保护 `/data` 文件管理器（原厂目录只读防误删）
@@ -136,40 +143,40 @@ OTA 打包件（ZIP 容器），结构与此前一致，共 4 个 NuttX 镜像 +
 
 | 包内文件 | 大小 | 变化 |
 | :-- | --: | :-- |
-| `nuttx_ap.bin` | 2,425,088 | **已更新**，新增 DIS 实时电池电压/电流双核共享内存桥接 |
+| `nuttx_ap.bin` | 2,425,088 | 同 v1.6.4 AP（含 DIS 实时电池电压/电流双核共享内存桥接） |
 | `nuttx_a7.bin` | 197,092 | 同此前 A7 |
 | `nuttx_ota.bin` | 507,468 | 同此前引导镜像 |
-| `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，资源镜像内容变化（/data 管理、双堆原子提交与电池寄存器） |
+| `nuttx_a7_psram_xip.bin` | 4,698,116 | **已更新**，新增全屏主题管理列表页、X1/X2 TCS 判定修复、大主题主堆保护与 CRC32 加速 |
 
 ```text
-文件大小 : 4,164,709 字节
-SHA-256  : B768EBD6C8C1F6548FE09D09C4291AD35398A3693C1D1684CAF54F4B3EF8EB1B
+文件大小 : 4,165,222 字节
+SHA-256  : 7A0CBA320F928DC5D0CDC5B36CA7C8EF03CBC5890DC847D625C4C6DFD9BFA3ED
 ```
 
 ### 2. 刷写工具：`apk/miosflasher.apk`
 
 安卓端固件刷写工具，申请 `BLUETOOTH_LE` / `WIFI_DIRECT` / 定位与网络权限，用于与仪表建立通道并推送固件包；内置置顶 **小米澎湃 OS · 光域（MiOS 全量版）** 以及 **EVA 战术蜂窝**、**BMW iDrive 8**、**KTM 赛道 · 大数字** 共四套 `.ntm` 主题一键上传。
 
-> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.4.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.4/miosflasher_v1.6.4.apk)
-> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.4)
+> **⬇ 直接下载（Release）**：[`miosflasher_v1.6.5.apk`](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.5/miosflasher_v1.6.5.apk)
+> ｜ [Release 说明页](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/tag/v1.6.5)
 
 ```text
-文件大小 : 16,623,966 字节
-SHA-256  : 394C8E75808443E3C831AACF9E3702F40E1BD0213185824D7B5B252FF4FD3028
+文件大小 : 16,601,670 字节
+SHA-256  : 10E08FC8F4F8FBBC03D38A00B12A06FAB513D309C761308E2A23B044A8D14B6A
 ```
 
 ### 3. 内置主题包：`themes/*.ntm`
 
 > 💡 **着重说明**：由于仪表原厂系统分区（XIP）剩余空间不足，固件内置的默认 MiOS 界面已无法继续大规模扩展字库、图层与复杂动效。**强烈推荐刷机后直接导入置顶第 1 位的 [`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm) 全量版主题包，即可享受完整体的 MiOS 主题视觉与全套动效！**
 
-以下四套 `NTM1` 主题包均已随 `v1.6.4` 同步发布并直接内置于 `miosflasher v1.6.4`（支持一键上传，亦可单独下载手动导入）：
+以下四套 `NTM1` 主题包均已随 `v1.6.5` 全量同步更新并直接内置于 `miosflasher v1.6.5`（支持一键上传，亦可单独下载手动导入）：
 
 | 主题包 | 显示名 | 大小 | SHA-256 |
 | :-- | :-- | --: | :-- |
-| [`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm) | **小米澎湃 OS · 光域（MiOS 全量版 · 推荐导入）**（实时充电电压与功率、0px 无跳变开机入场、风味超级岛、60fps 掠影待机充电、全屏金点阵氮气与零闪烁预烘焙设置页） | 892,132 字节 | `DBD98AB171376251F106C8E0EC080D829871A7942333C258A0B1ED1DA703916E` |
-| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（新增 `E/C/F/D/ES/S` 全车型档位适配，含双态来电/通话弹窗、红色氮气「倒車中」动画与 0Hz 防闪烁设置页） | 463,316 字节 | `9014288DAF28EA9E7B53BC39DF85CC0720CD0A70A237209E0B73A52D73F2BB2B` |
-| [`themes/bmw_id8.ntm`](themes/bmw_id8.ntm) | **BMW iDrive 8** | 950,664 字节 | `D0BFC31A0DBBD896E9B9138DAB099427E02B62E765EE2D4C56B428E2DB511F1A` |
-| [`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm) | **KTM 赛道 · 大数字** | 482,000 字节 | `DE5BF4AD90FB6C656D62E5077027C0D66138DC281A2187200BC4C33E960A2E05` |
+| [`themes/xiaomi_os.ntm`](themes/xiaomi_os.ntm) | **小米澎湃 OS · 光域（MiOS 全量版 · 推荐导入）**（新增设置左侧独立「主题管理」一级菜单，含实时充电电压与功率、0px 无跳变开机入场、风味超级岛、60fps 掠影待机充电、全屏金点阵氮气与零闪烁预烘焙设置页） | 833,952 字节 | `73E8EAC8F5A917B805D7E597A60B93C493F5386CE80BF4C7A3B2DAA2106A2111` |
+| [`themes/eva_system01.ntm`](themes/eva_system01.ntm) | **EVA 战术蜂窝**（升级设置左侧独立「主题管理」一级菜单，含 `E/C/F/D/ES/S` 全车型档位适配、双态来电/通话弹窗、红色氮气「倒車中」动画与 0Hz 防闪烁设置页） | 473,620 字节 | `E80EA5E6D96458D6EF809E499B2CD52168902905ED93574C370896FC480F5860` |
+| [`themes/bmw_id8.ntm`](themes/bmw_id8.ntm) | **BMW iDrive 8**（升级设置左侧独立「主题管理」一级菜单） | 961,528 字节 | `BA476951B4CDB0FC5DBADF4D528B89354E91F66129DD672A3A47207DE6C5FC71` |
+| [`themes/ktm_track_big.ntm`](themes/ktm_track_big.ntm) | **KTM 赛道 · 大数字**（升级设置左侧独立「主题管理」一级菜单） | 495,280 字节 | `422D723A6F079C358E5A325CBE1919559D1780C13B4090E8A6D898F03E87C565` |
 
 其中 `eva_system01.ntm` 整体为 EVA 初号机配色：黑色蜂窝底纹 + 荧光橙 / 荧光绿描边，中英双语标签：
 
@@ -184,7 +191,7 @@ SHA-256  : 394C8E75808443E3C831AACF9E3702F40E1BD0213185824D7B5B252FF4FD3028
 
 主题包 `.ntm` 不能直接放进手机里的普通文件夹就完事，**必须通过刷写软件 `miosflasher` 上传到 TFT 仪表**，流程如下：
 
-1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.4/miosflasher_v1.6.4.apk)），安装时允许「未知来源应用」。
+1. **装软件**：安装 [`apk/miosflasher.apk`](apk/miosflasher.apk)（[Release 直链下载](https://github.com/ampm801031-ux/ninebot-tft-miui-firmware/releases/download/v1.6.5/miosflasher_v1.6.5.apk)），安装时允许「未知来源应用」。
 2. **授权**：首次打开授予 **蓝牙 / 附近设备 / 定位** 权限，否则扫描不到仪表。
 3. **准备仪表**：TFT 仪表通电点亮、保持未锁车状态，手机靠近仪表（1～2 米内）。
 4. **打开刷写软件并连接**：在 `miosflasher` 内扫描设备，选中目标 TFT 仪表并建立 Wi-Fi Direct 直连。
@@ -262,7 +269,7 @@ SHA-256  : 394C8E75808443E3C831AACF9E3702F40E1BD0213185824D7B5B252FF4FD3028
 | 固件 | 大小 | SHA-256（前 16 位） | 备注 |
 | :-- | --: | :-- | :-- |
 | `tft_2.5.15_firmware.bin` | 4,116,326 | `E4FE099CA788B1B9` | 初版米系固件 |
-| `firmware/mios-tft.bin` | 4,164,709 | `B768EBD6C8C1F654` | v1.6.4，新增 /data 容量与文件管理、大主题防碎片原子提交及 DIS 实时电池电压/电流接口，升级 MiOS 全量版主题 |
+| `firmware/mios-tft.bin` | 4,165,222 | `7A0CBA320F928DC5` | v1.6.5，新增全屏主题管理列表页与独立第 5 一级菜单、修复 X1/X2 档 TCS 误判与大主题切换内存竞争，全量更新内置四套主题 |
 
 ---
 
