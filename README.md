@@ -27,6 +27,7 @@
 | :-- | :--: | :--: | :-- |
 | [**鸣潮 · 爱弥斯（星海唱片）**](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) | <a href="https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath"><img src="https://raw.githubusercontent.com/huoranxuanyuan/MiOS-NTM-Aemeath/main/previews/record.png" width="260" alt="鸣潮 · 爱弥斯（星海唱片）"/></a> | `huoranxuanyuan` | [@huoranxuanyuan](https://github.com/huoranxuanyuan) · [主题仓库](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) |
 | [**鸣潮 · 爱弥斯（隧者装甲）**](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) | <a href="https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath"><img src="https://raw.githubusercontent.com/huoranxuanyuan/MiOS-NTM-Aemeath/main/previews/armor.png" width="260" alt="鸣潮 · 爱弥斯（隧者装甲）"/></a> | `huoranxuanyuan` | [@huoranxuanyuan](https://github.com/huoranxuanyuan) · [主题仓库](https://github.com/huoranxuanyuan/MiOS-NTM-Aemeath) |
+| [**EVA · 五档座舱（预览版）**](https://github.com/SilenceXSJ/MiOS-NTM-Themes) | <a href="https://github.com/SilenceXSJ/MiOS-NTM-Themes"><img src="https://raw.githubusercontent.com/SilenceXSJ/MiOS-NTM-Themes/main/previews/eva.png" width="260" alt="EVA · 五档座舱"/></a> | `SilenceXSJ` | [@SilenceXSJ](https://github.com/SilenceXSJ) · [主题仓库](https://github.com/SilenceXSJ/MiOS-NTM-Themes) |
 
 ---
 
